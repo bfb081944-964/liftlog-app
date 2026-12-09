@@ -1,0 +1,78 @@
+import SwiftData
+import SwiftUI
+
+struct EditSetSheet: View {
+    @Environment(LiftStore.self) private var store
+    @Environment(Assistant.self) private var assistant
+    @Environment(\.dismiss) private var dismiss
+    let entry: SetEntry
+    @State private var weight: Double = 0
+    @State private var reps = 0
+    @State private var sets = 1
+    @State private var warmup = false
+
+    var body: some View {
+        // After "Delete set" the sheet can redraw once more while closing; don't touch a deleted model.
+        if entry.isDeleted || entry.modelContext == nil {
+            Color.clear
+        } else {
+            sheet
+        }
+    }
+
+    private var sheet: some View {
+        NavigationStack {
+            Form {
+                Picker("Type", selection: $warmup) {
+                    Text("Warm-up").tag(true)
+                    Text("Work set").tag(false)
+                }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                Section {
+                    stepper("Weight (\(entry.unit.rawValue))", value: weight == 0 ? "–" : fmt(weight),
+                            minus: { weight = max(0, weight - entry.unit.increment) }, plus: { weight += entry.unit.increment })
+                    stepper("Reps", value: reps == 0 ? "–" : "\(reps)", minus: { reps = max(0, reps - 1) }, plus: { reps += 1 })
+                    stepper("Sets", value: "\(sets)", minus: { sets = max(1, sets - 1) }, plus: { sets += 1 })
+                }
+                Section {
+                    Button("Delete set", role: .destructive) {
+                        store.beginTurn()
+                        let t = store.delete(entry.id)
+                        let ops = store.endTurn()
+                        if let t { assistant.show("Deleted \(t).", ops: ops) }
+                        dismiss()
+                    }
+                }
+            }
+            .navigationTitle(entry.exercise).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.fontWeight(.semibold) }
+            }
+            .onAppear {
+                weight = entry.weight ?? 0; reps = entry.reps ?? 0; sets = entry.setCount; warmup = entry.isWarmup
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func stepper(_ label: String, value: String, minus: @escaping () -> Void, plus: @escaping () -> Void) -> some View {
+        HStack {
+            Text(label)
+            Spacer()
+            Button(action: minus) { Image(systemName: "minus").frame(width: 44, height: 40) }.buttonStyle(.bordered)
+            Text(value).font(.title2.weight(.semibold)).monospacedDigit().frame(minWidth: 56)
+            Button(action: plus) { Image(systemName: "plus").frame(width: 44, height: 40) }.buttonStyle(.bordered)
+        }
+    }
+
+    private func save() {
+        store.beginTurn()
+        // Only send sets when changed, so a numbered set ("Set 2") keeps its number.
+        let r = store.edit(entry.id, weight: weight, reps: reps, sets: sets != entry.setCount ? sets : nil, isWarmup: warmup)
+        let ops = store.endTurn()
+        if let r, r.before != r.after { assistant.show("✓ \(r.exercise): \(r.before) → \(r.after)", ops: ops) }
+        dismiss()
+    }
+}

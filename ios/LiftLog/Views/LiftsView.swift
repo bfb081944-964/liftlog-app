@@ -1,0 +1,142 @@
+import Charts
+import SwiftData
+import SwiftUI
+
+struct LiftsView: View {
+    @Environment(LiftStore.self) private var store
+    @Query private var entries: [SetEntry]
+    @State private var search = ""
+    @State private var group: MuscleGroup?
+
+    var body: some View {
+        let _ = store.revision
+        let names = Array(Set(entries.map(\.exercise)))
+        let used = MuscleGroup.allCases.filter { g in g != .other && names.contains { store.group($0) == g } }
+        let latest: [String: Date] = Dictionary(entries.map { ($0.exercise, $0.date) }, uniquingKeysWith: { max($0, $1) })
+        let list = names.filter { (search.isEmpty || $0.localizedCaseInsensitiveContains(search)) && (group == nil || store.group($0) == group) }
+            .sorted { (latest[$0] ?? .distantPast) > (latest[$1] ?? .distantPast) }
+        List {
+            if !used.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        chip("All", selected: group == nil) { group = nil }
+                        ForEach(used) { g in chip(g.title, selected: group == g) { group = g } }
+                    }
+                }
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            }
+            ForEach(list, id: \.self) { ex in
+                NavigationLink { LiftDetailView(exercise: ex) } label: { LiftRow(exercise: ex) }
+            }
+        }
+        .searchable(text: $search, prompt: "Search")
+        .overlay { if names.isEmpty { ContentUnavailableView("No lifts yet", systemImage: "chart.line.uptrend.xyaxis", description: Text("Lifts you log show up here.")) } }
+        .navigationTitle("Lifts")
+    }
+
+    private func chip(_ t: String, selected: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(t).font(.subheadline.weight(.medium)).padding(.horizontal, 14).frame(height: 34)
+                .foregroundStyle(selected ? Color(.systemBackground) : .primary)
+                .background(selected ? Color.primary : Color(.secondarySystemGroupedBackground), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct LiftRow: View {
+    @Environment(LiftStore.self) private var store
+    let exercise: String
+    var body: some View {
+        let _ = store.revision
+        let ss = store.sessions(exercise)
+        let reg = ss.filter { !$0.isLight }
+        let last = reg.last ?? ss.last
+        let trend = reg.count > 1 ? Progress.compare(reg[reg.count - 1].entries, reg[reg.count - 2].entries) : ""
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(exercise).font(.headline).lineLimit(1)
+                Text(last.map { store.day($0.date) } ?? "").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 12)
+            if let last {
+                let t = Progress.top(last.entries)
+                let topText: String = t.weight > 0 ? fmt(t.weight) + " \(t.unit.rawValue)" + (t.maxReps.map { " × \($0)" } ?? "") : (t.maxReps.map { "\($0) reps" } ?? "BW")
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(topText)
+                        .fontWeight(.semibold).monospacedDigit()
+                    if trend.hasPrefix("+") {
+                        Text("▲ \(trend)").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct LiftDetailView: View {
+    @Environment(LiftStore.self) private var store
+    @Environment(ProStore.self) private var pro
+    @Environment(Assistant.self) private var assistant
+    @Environment(\.dismiss) private var dismiss
+    let exercise: String
+    @State private var mergeName = ""
+
+    var body: some View {
+        let _ = store.revision
+        let ss = store.sessions(exercise)
+        let reg = ss.filter { !$0.isLight }
+        let best = ss.map { Progress.top($0.entries).weight }.max() ?? 0
+        let t = store.target(exercise, skip: store.active)
+        List {
+            Section {
+                HStack {
+                    stat("Best", best > 0 ? fmt(best) + " " + (ss.last.map { Progress.unit($0.entries).rawValue } ?? "") : "BW")
+                    stat("Sessions", "\(ss.count)")
+                    stat("Group", store.group(exercise).title)
+                }
+            }
+            if reg.count > 1, !pro.isPro {
+                Section("Top work set") { ProTeaser(text: "See this lift's progress chart.") }
+            }
+            if reg.count > 1, pro.isPro {
+                Section("Top work set") {
+                    Chart(Array(reg.suffix(12).enumerated()), id: \.offset) { i, s in
+                        LineMark(x: .value("Date", s.date), y: .value("Weight", Progress.top(s.entries).weight)).foregroundStyle(.green)
+                        PointMark(x: .value("Date", s.date), y: .value("Weight", Progress.top(s.entries).weight)).foregroundStyle(.green)
+                    }
+                    .chartYScale(domain: .automatic(includesZero: false))
+                    .frame(height: 180)
+                }
+            }
+            if !t.text.isEmpty { Section("Next time") { Text(t.text).foregroundStyle(.green).fontWeight(.semibold) } }
+            Section("Recent sessions") {
+                ForEach(Array(ss.reversed().filter { pro.visible($0.date) }.prefix(5).enumerated()), id: \.offset) { _, s in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Progress.summary(s.entries))
+                        Text(store.day(s.date) + (s.isLight ? " · light day" : "")).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Section("How to progress") {
+                Picker("Progression", selection: Binding(get: { store.info(exercise)?.progression }, set: { store.setStyle($0, for: exercise) })) {
+                    Text("Default (\(store.defaultStyle.rawValue))").tag(ProgressionStyle?.none)
+                    ForEach(ProgressionStyle.allCases) { Text($0.label).tag(Optional($0)) }
+                }
+            }
+            Section {
+                TextField("Same as another lift, or a new name", text: $mergeName)
+                Button("Save name") { store.merge(exercise, into: mergeName); dismiss() }.disabled(mergeName.trimmingCharacters(in: .whitespaces).isEmpty)
+            } footer: { Text("Use this if two names are the same lift. History moves over and the old name is remembered.") }
+            Section {
+                Button { Task { await assistant.send("What did I do on \(exercise) last time?") } } label: { Label("Ask about this lift", systemImage: "mic") }
+            }
+        }
+        .navigationTitle(exercise)
+    }
+
+    private func stat(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading) { Text(label).font(.caption).foregroundStyle(.secondary); Text(value).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

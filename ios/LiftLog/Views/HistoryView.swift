@@ -1,0 +1,143 @@
+import SwiftData
+import SwiftUI
+
+struct HistoryView: View {
+    @Environment(LiftStore.self) private var store
+    @Environment(ProStore.self) private var pro
+    @Query(sort: \Workout.start, order: .reverse) private var workouts: [Workout]
+
+    var body: some View {
+        let _ = store.revision
+        let all = workouts.filter { $0.end != nil && !($0.entries ?? []).isEmpty }
+        let done = all.filter { pro.visible($0.start) }
+        let hidden = all.count - done.count
+        List {
+            ForEach(weeks(done), id: \.label) { wk in
+                Section("\(wk.label) · \(wk.items.count) workout\(wk.items.count > 1 ? "s" : "")") {
+                    ForEach(wk.items) { w in
+                        NavigationLink { WorkoutDetailView(workout: w) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack { Text(store.title(w)).font(.headline); if w.isLight { LightTag() } }
+                                Text(detail(w)).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                }
+            }
+            if hidden > 0 {
+                Section { ProTeaser(text: "\(hidden) older workout\(hidden > 1 ? "s" : ""). Pro shows your full history.") }
+            }
+        }
+        .overlay { if all.isEmpty { ContentUnavailableView("No workouts yet", systemImage: "calendar", description: Text("Finished workouts show up here.")) } }
+        .navigationTitle("History")
+    }
+
+    private func detail(_ w: Workout) -> String {
+        let n = Set(w.sortedEntries.map(\.exercise)).count
+        var s = "\(store.day(w.start)) · \(n) exercise\(n > 1 ? "s" : "")"
+        if let e = w.end { s += " · \(max(1, Int(e.timeIntervalSince(w.start) / 60))) min" }
+        if w.autoFinished { s += " · auto-finished" }
+        return s
+    }
+
+    struct Week { var label: String; var items: [Workout] }
+
+    private func weeks(_ ws: [Workout]) -> [Week] {
+        var cal = Calendar.current; cal.firstWeekday = 2
+        func monday(_ d: Date) -> Date { cal.dateInterval(of: .weekOfYear, for: d)?.start ?? d }
+        let this = monday(.now)
+        var out: [Week] = []
+        for w in ws {
+            let m = monday(w.start)
+            let label = m == this ? "This week" : (cal.date(byAdding: .day, value: 7, to: m) == this ? "Last week" : "Week of " + m.formatted(.dateTime.month(.abbreviated).day()))
+            if out.last?.label == label { out[out.count - 1].items.append(w) } else { out.append(Week(label: label, items: [w])) }
+        }
+        return out
+    }
+}
+
+struct WorkoutDetailView: View {
+    @Environment(LiftStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let workout: Workout
+    @State private var editing: SetEntry?
+    @State private var confirmDelete = false
+
+    var body: some View {
+        let _ = store.revision
+        // After "Delete workout" this view can redraw once more while popping; don't touch a deleted model.
+        if workout.isDeleted || workout.modelContext == nil {
+            Color.clear
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        let es = workout.sortedEntries
+        List {
+            Section {
+                Text(workout.start.formatted(date: .complete, time: .shortened) + (workout.end.map { " · \(max(1, Int($0.timeIntervalSince(workout.start) / 60))) min" } ?? ""))
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            ForEach(uniqueNames(es), id: \.self) { ex in
+                Section(ex) {
+                    FlowLayout { ForEach(es.filter { $0.exercise == ex }) { e in Button { editing = e } label: { SetChip(entry: e) }.buttonStyle(.plain) } }
+                        .padding(.vertical, 4)
+                }
+            }
+            Section {
+                Toggle("Light day", isOn: Binding(get: { workout.isLight }, set: { store.setLight($0, workout: workout) }))
+            } footer: { Text("Light days stay in your history but don't change your targets. Tap a set to fix it.") }
+            Section {
+                Button("Delete workout", role: .destructive) { confirmDelete = true }
+            }
+        }
+        .navigationTitle(store.title(workout))
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editing) { EditSetSheet(entry: $0) }
+        .confirmationDialog("Delete this workout and all its sets?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete workout", role: .destructive) { store.deleteWorkout(workout); dismiss() }
+        }
+    }
+}
+
+struct SummaryView: View {
+    @Environment(LiftStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let workout: Workout
+
+    var body: some View {
+        let es = workout.sortedEntries
+        let names = uniqueNames(es)
+        let ups: [(String, String)] = names.compactMap { ex in
+            guard let p = store.lastSession(ex, skip: workout, regularOnly: true) else { return nil }
+            let c = Progress.compare(es.filter { $0.exercise == ex }, p.entries)
+            return c.hasPrefix("+") ? (ex, c) : nil
+        }
+        NavigationStack {
+            List {
+                Section {
+                    HStack {
+                        stat("Time", "\(max(1, Int((workout.end ?? .now).timeIntervalSince(workout.start) / 60))) min")
+                        stat("Exercises", "\(names.count)")
+                        stat("Work sets", "\(Progress.expand(es.filter { !$0.isWarmup }).count)")
+                    }
+                }
+                Section(workout.isLight ? "Light day, so targets stay the same" : "Up from last time") {
+                    if workout.isLight { Text("Logged as a light day.").foregroundStyle(.secondary) }
+                    else if ups.isEmpty { Text("Same as last time. Next time, aim for the targets.").foregroundStyle(.secondary) }
+                    else { ForEach(ups, id: \.0) { u in HStack { Text(u.0); Spacer(); Text("▲ \(u.1)").foregroundStyle(.green).fontWeight(.semibold) } } }
+                }
+            }
+            .navigationTitle("Nice work")
+            .toolbar { Button("Done") { dismiss() }.fontWeight(.semibold) }
+        }
+    }
+
+    private func stat(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading) { Text(label).font(.caption).foregroundStyle(.secondary); Text(value).font(.title2.weight(.semibold)) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
