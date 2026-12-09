@@ -1,0 +1,67 @@
+import XCTest
+@testable import LiftLog
+
+private struct S: SetLike {
+    var isWarmup = false; var setCount = 1; var reps: Int? = nil; var weight: Double? = nil; var unit: WeightUnit = .lb
+}
+
+final class LogicTests: XCTestCase {
+    func resolve(_ s: String) -> String? { Exercises.resolve(s, known: [], aliases: [:])?.name }
+
+    func testSynonyms() {
+        XCTAssertEqual(resolve("bench"), "Bench press")
+        XCTAssertEqual(resolve("flat bench"), "Bench press")
+        XCTAssertEqual(resolve("chest"), "Bench press")
+        XCTAssertEqual(resolve("lats"), "Lat pulldown")
+        XCTAssertEqual(resolve("chin-ups"), "Chin-ups")
+        XCTAssertEqual(resolve("incline dumbbell"), "Incline dumbbell press")
+        XCTAssertEqual(Exercises.defaultGroup(for: "Cable crossover"), .chest)
+        XCTAssertEqual(resolve("tricep extension"), "Tricep extension")
+        XCTAssertEqual(resolve("overhead tricep extension"), "Tricep extension")
+        XCTAssertEqual(resolve("rope pushdown"), "Rope pushdown")
+        XCTAssertEqual(resolve("pushdowns"), "Tricep pushdown")
+        XCTAssertEqual(resolve("skull crushers"), "Skull crushers")
+        XCTAssertEqual(resolve("tris extention"), "Tricep extension")
+        XCTAssertEqual(resolve("high to low fly"), "High-to-low cable fly")
+        XCTAssertEqual(resolve("low to high cable fly"), "Low-to-high cable fly")
+        // the person's own name wins for the same library exercise
+        XCTAssertEqual(Exercises.resolve("concentration curls", known: ["Bicep concentration curl"], aliases: [:])?.name, "Bicep concentration curl")
+        // not in the library: kept as said, never folded into something similar
+        XCTAssertEqual(Exercises.resolve("zercher squat", known: ["Squat"], aliases: [:])?.name, "Zercher squat")
+        XCTAssertEqual(Exercises.exact("cable  kickback", known: ["Tricep pushdown"]), "Cable kickback")
+    }
+
+    func testParserWarmupsAndWorkSets() {
+        let items = OfflineParser.parse("I did 2 warm-up sets for bench press at 45 pounds each, and then I did my 3 work sets at 100 pounds each", defaultUnit: .lb, resolve: resolve)
+        XCTAssertEqual(items.count, 2)
+        XCTAssertEqual(items[0].exercise, "Bench press"); XCTAssertEqual(items[0].isWarmup, true); XCTAssertEqual(items[0].sets, 2); XCTAssertEqual(items[0].weight, 45)
+        XCTAssertEqual(items[1].exercise, "Bench press"); XCTAssertEqual(items[1].isWarmup, false); XCTAssertEqual(items[1].sets, 3); XCTAssertEqual(items[1].weight, 100)
+    }
+
+    func testParserSetNumbersAndCommas() {
+        let a = OfflineParser.parse("bench set 1 45 pounds, set 2 55, set 3 65", defaultUnit: .lb, resolve: resolve)
+        XCTAssertEqual(a.map(\.setNumber), [1, 2, 3]); XCTAssertEqual(a.map(\.weight), [45, 55, 65])
+        let b = OfflineParser.parse("flat bench, 4 sets, 120 pounds", defaultUnit: .lb, resolve: resolve)
+        XCTAssertEqual(b.count, 1); XCTAssertEqual(b[0].sets, 4); XCTAssertEqual(b[0].weight, 120)
+        let c = OfflineParser.parse("squats 3 sets of 8 at 225", defaultUnit: .lb, resolve: resolve)
+        XCTAssertEqual(c[0].exercise, "Squat"); XCTAssertEqual(c[0].reps, 8); XCTAssertEqual(c[0].weight, 225)
+        let d = OfflineParser.parse("bench 100 for 10, 3 sets", defaultUnit: .lb, resolve: resolve)
+        XCTAssertEqual(d[0].weight, 100); XCTAssertEqual(d[0].reps, 10); XCTAssertEqual(d[0].sets, 3)
+    }
+
+    func testSummaryAndSuggest() {
+        let es: [SetLike] = [S(isWarmup: true, setCount: 2, weight: 45), S(setCount: 3, reps: 12, weight: 125)]
+        XCTAssertEqual(LiftLog.Progress.summary(es, words: true), "2 warm-up sets at 45 lb, then 3 work sets of 12 at 125 lb")
+        XCTAssertEqual(LiftLog.Progress.compact(es), "3 sets · 125×12 lb")
+        XCTAssertEqual(LiftLog.Progress.suggest("Bench press", es, style: .auto), "You hit 12 reps, so try 130 lb for 8+.")
+        XCTAssertEqual(LiftLog.Progress.suggest("Bench press", es, style: .reps), "Stay at 125 lb, aim for 13 reps.")
+        XCTAssertEqual(LiftLog.Progress.suggest("Squat", es, style: .weight), "Try 135 lb for 3 sets of 12.")
+    }
+
+    func testCompare() {
+        let before: [SetLike] = [S(setCount: 3, reps: 8, weight: 100)]
+        XCTAssertEqual(LiftLog.Progress.compare([S(setCount: 3, reps: 10, weight: 100)], before), "+2 reps")
+        XCTAssertEqual(LiftLog.Progress.compare([S(setCount: 3, reps: 8, weight: 105)], before), "+5 lb")
+        XCTAssertEqual(LiftLog.Progress.compare(before, before), "")
+    }
+}
