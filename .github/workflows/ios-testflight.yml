@@ -1,0 +1,90 @@
+# Builds Lift Log on GitHub's Macs, runs the tests, and uploads to TestFlight.
+# No Mac needed. Run it from GitHub: Actions → "iOS → TestFlight" → Run workflow.
+name: iOS → TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      cloudkit_env:
+        description: "iCloud database: Development for the first test builds, Production for App Store release"
+        required: true
+        default: Development
+        type: choice
+        options: [Development, Production]
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      TEAM_ID: ${{ secrets.TEAM_ID }}
+      BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+      PRIVACY_URL: ${{ vars.PRIVACY_URL }}
+      CLOUDKIT_ENV: ${{ inputs.cloudkit_env || 'Production' }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Check settings
+        run: |
+          for v in TEAM_ID BUNDLE_ID API_BASE_URL PRIVACY_URL; do  # secrets/variables from docs/SETUP.md
+            if [ -z "${!v}" ]; then echo "::error::Missing $v (see docs/SETUP.md, step 5)"; exit 1; fi
+          done
+
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Run tests on the iPhone simulator
+        working-directory: ios
+        run: |
+          SIM=$(xcrun simctl list devices available | grep -oE "iPhone [0-9]+( Pro)?" | head -1)
+          echo "Testing on $SIM"
+          xcodebuild test -project LiftLog.xcodeproj -scheme LiftLog \
+            -destination "platform=iOS Simulator,name=$SIM" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | (command -v xcbeautify >/dev/null && xcbeautify || cat)
+
+      - name: Prepare App Store Connect key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p ~/private_keys
+          printf '%s\n' "$ASC_KEY_P8" > ~/private_keys/AuthKey.p8
+          grep -q "BEGIN PRIVATE KEY" ~/private_keys/AuthKey.p8 || { echo "::error::ASC_KEY_P8 should be the whole .p8 file, including the BEGIN/END lines"; exit 1; }
+
+      - name: Archive (signed in the cloud)
+        working-directory: ios
+        run: |
+          xcodebuild archive -project LiftLog.xcodeproj -scheme LiftLog -configuration Release \
+            -destination "generic/platform=iOS" -archivePath build/LiftLog.xcarchive \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey.p8 \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
+            DEVELOPMENT_TEAM="$TEAM_ID" 2>&1 | (command -v xcbeautify >/dev/null && xcbeautify || cat)
+
+      - name: Upload to App Store Connect / TestFlight
+        working-directory: ios
+        run: |
+          /usr/libexec/PlistBuddy -c "Add :teamID string $TEAM_ID" ExportOptions.plist
+          xcodebuild -exportArchive -archivePath build/LiftLog.xcarchive \
+            -exportOptionsPlist ExportOptions.plist -exportPath build/export \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/private_keys/AuthKey.p8 \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}"
+          echo "Uploaded build $BUILD_NUMBER. It appears in TestFlight after Apple finishes processing (usually 10–30 minutes)."
+
+      - name: Clean up key
+        if: always()
+        run: rm -f ~/private_keys/AuthKey.p8
