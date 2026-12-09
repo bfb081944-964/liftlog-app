@@ -1,0 +1,1700 @@
+{
+"version": 1,
+"wordmap": {
+"tris": "tricep",
+"triceps": "tricep",
+"tri": "tricep",
+"tricept": "tricep",
+"bis": "bicep",
+"biceps": "bicep",
+"bi": "bicep",
+"db": "dumbbell",
+"dbs": "dumbbell",
+"dumbbells": "dumbbell",
+"dumbell": "dumbbell",
+"bb": "barbell",
+"kb": "kettlebell",
+"flyes": "fly",
+"flye": "fly",
+"flys": "fly",
+"flies": "fly",
+"extention": "extension",
+"extentions": "extension",
+"calves": "calf",
+"lats": "lat",
+"delts": "delt",
+"abs": "ab",
+"glutes": "glute",
+"hammies": "hamstring",
+"quads": "quad"
+},
+"join": [
+[
+"push ?downs?",
+"pushdown"
+],
+[
+"pull ?downs?",
+"pulldown"
+],
+[
+"pull ?ups?",
+"pullup"
+],
+[
+"chin ?ups?",
+"chinup"
+],
+[
+"push ?ups?",
+"pushup"
+],
+[
+"sit ?ups?",
+"situp"
+],
+[
+"step ?ups?",
+"stepup"
+],
+[
+"skull ?crushers?",
+"skullcrusher"
+],
+[
+"dead ?lifts?",
+"deadlift"
+],
+[
+"e ?z ?bar",
+"ezbar"
+],
+[
+"\\bez\\b",
+"ezbar"
+],
+[
+"t ?bar",
+"tbar"
+],
+[
+"kick ?backs?",
+"kickback"
+],
+[
+"wood ?chop(per)?s?",
+"woodchop"
+],
+[
+"stair ?master",
+"stairmaster"
+]
+],
+"stop": [
+"a",
+"an",
+"exercise",
+"exercises",
+"machine's",
+"my",
+"of",
+"on",
+"set",
+"sets",
+"some",
+"the",
+"using",
+"with"
+],
+"exercises": [
+{
+"name": "Bench press",
+"group": "chest",
+"aliases": [
+"bench",
+"flat bench",
+"barbell bench",
+"barbell bench press",
+"flat bench press",
+"flat barbell bench",
+"chest",
+"bench pres"
+]
+},
+{
+"name": "Incline bench press",
+"group": "chest",
+"aliases": [
+"incline bench",
+"incline barbell bench",
+"incline barbell press",
+"incline press",
+"incline"
+]
+},
+{
+"name": "Decline bench press",
+"group": "chest",
+"aliases": [
+"decline bench",
+"decline barbell bench",
+"decline press",
+"decline"
+]
+},
+{
+"name": "Close-grip bench press",
+"group": "arms",
+"aliases": [
+"close grip bench",
+"close grip bench press",
+"cgbp",
+"narrow grip bench"
+]
+},
+{
+"name": "Dumbbell bench press",
+"group": "chest",
+"aliases": [
+"dumbbell bench",
+"db bench",
+"flat dumbbell press",
+"dumbbell chest press",
+"flat dumbbell bench"
+]
+},
+{
+"name": "Incline dumbbell press",
+"group": "chest",
+"aliases": [
+"incline dumbbell",
+"incline db press",
+"incline dumbbell bench",
+"incline dumbbell bench press"
+]
+},
+{
+"name": "Decline dumbbell press",
+"group": "chest",
+"aliases": [
+"decline dumbbell",
+"decline dumbbell bench"
+]
+},
+{
+"name": "Smith machine bench press",
+"group": "chest",
+"aliases": [
+"smith bench",
+"smith machine bench",
+"smith bench press"
+]
+},
+{
+"name": "Incline Smith machine press",
+"group": "chest",
+"aliases": [
+"incline smith",
+"incline smith press",
+"smith incline press"
+]
+},
+{
+"name": "Machine chest press",
+"group": "chest",
+"aliases": [
+"chest press",
+"chest press machine",
+"seated chest press",
+"machine press"
+]
+},
+{
+"name": "Incline machine chest press",
+"group": "chest",
+"aliases": [
+"incline chest press",
+"incline machine press"
+]
+},
+{
+"name": "Hammer Strength chest press",
+"group": "chest",
+"aliases": [
+"hammer strength press",
+"plate loaded chest press",
+"hammer chest press"
+]
+},
+{
+"name": "Dumbbell fly",
+"group": "chest",
+"aliases": [
+"dumbbell flye",
+"db fly",
+"flat fly",
+"flat dumbbell fly",
+"dumbbell flies"
+]
+},
+{
+"name": "Incline dumbbell fly",
+"group": "chest",
+"aliases": [
+"incline fly",
+"incline flye",
+"incline db fly"
+]
+},
+{
+"name": "Cable fly",
+"group": "chest",
+"aliases": [
+"cable flye",
+"cable crossover",
+"crossover",
+"cable crossovers",
+"standing cable fly"
+]
+},
+{
+"name": "Low-to-high cable fly",
+"group": "chest",
+"aliases": [
+"low to high fly",
+"low cable fly",
+"upward cable fly"
+]
+},
+{
+"name": "High-to-low cable fly",
+"group": "chest",
+"aliases": [
+"high to low fly",
+"high cable fly",
+"downward cable fly"
+]
+},
+{
+"name": "Pec deck",
+"group": "chest",
+"aliases": [
+"pec deck fly",
+"machine fly",
+"chest fly machine",
+"butterfly",
+"pec fly",
+"chest fly"
+]
+},
+{
+"name": "Push-ups",
+"group": "chest",
+"aliases": [
+"pushup",
+"push up",
+"press up"
+]
+},
+{
+"name": "Incline push-ups",
+"group": "chest",
+"aliases": [
+"incline pushup",
+"incline push up"
+]
+},
+{
+"name": "Decline push-ups",
+"group": "chest",
+"aliases": [
+"decline pushup",
+"decline push up"
+]
+},
+{
+"name": "Dips",
+"group": "chest",
+"aliases": [
+"dip",
+"chest dip",
+"parallel bar dip",
+"bar dip"
+]
+},
+{
+"name": "Assisted dips",
+"group": "chest",
+"aliases": [
+"assisted dip",
+"dip machine",
+"machine dip"
+]
+},
+{
+"name": "Dumbbell pullover",
+"group": "chest",
+"aliases": [
+"pullover",
+"db pullover"
+]
+},
+{
+"name": "Svend press",
+"group": "chest",
+"aliases": [
+"plate press",
+"plate squeeze press"
+]
+},
+{
+"name": "Landmine press",
+"group": "chest",
+"aliases": [
+"landmine chest press"
+]
+},
+{
+"name": "Deadlift",
+"group": "back",
+"aliases": [
+"deadlifts",
+"conventional deadlift",
+"barbell deadlift",
+"deads"
+]
+},
+{
+"name": "Sumo deadlift",
+"group": "back",
+"aliases": [
+"sumo dead",
+"sumo"
+]
+},
+{
+"name": "Trap bar deadlift",
+"group": "back",
+"aliases": [
+"hex bar deadlift",
+"trap bar",
+"hex bar"
+]
+},
+{
+"name": "Rack pull",
+"group": "back",
+"aliases": [
+"rack pulls",
+"block pull"
+]
+},
+{
+"name": "Pull-ups",
+"group": "back",
+"aliases": [
+"pullup",
+"pull up",
+"wide grip pull up",
+"wide pullup"
+]
+},
+{
+"name": "Chin-ups",
+"group": "back",
+"aliases": [
+"chinup",
+"chin up",
+"chins",
+"chin"
+]
+},
+{
+"name": "Neutral-grip pull-ups",
+"group": "back",
+"aliases": [
+"neutral grip pull up",
+"hammer grip pull up",
+"parallel grip pull up"
+]
+},
+{
+"name": "Assisted pull-ups",
+"group": "back",
+"aliases": [
+"assisted pullup",
+"assisted pull up",
+"assisted chin up",
+"pull up machine"
+]
+},
+{
+"name": "Lat pulldown",
+"group": "back",
+"aliases": [
+"pulldown",
+"lat pull down",
+"lats",
+"lat",
+"wide grip pulldown",
+"lat pulldown wide grip"
+]
+},
+{
+"name": "Close-grip lat pulldown",
+"group": "back",
+"aliases": [
+"close grip pulldown",
+"v bar pulldown",
+"narrow grip pulldown",
+"close grip lat pulldown"
+]
+},
+{
+"name": "Reverse-grip lat pulldown",
+"group": "back",
+"aliases": [
+"reverse grip pulldown",
+"underhand pulldown",
+"supinated pulldown"
+]
+},
+{
+"name": "Single-arm lat pulldown",
+"group": "back",
+"aliases": [
+"single arm pulldown",
+"one arm pulldown"
+]
+},
+{
+"name": "Straight-arm pulldown",
+"group": "back",
+"aliases": [
+"straight arm pulldown",
+"straight arm pushdown",
+"lat pushdown",
+"cable pullover"
+]
+},
+{
+"name": "Seated cable row",
+"group": "back",
+"aliases": [
+"cable row",
+"seated row",
+"low row",
+"seated cable rows",
+"row machine cable"
+]
+},
+{
+"name": "Wide-grip cable row",
+"group": "back",
+"aliases": [
+"wide grip row",
+"wide cable row"
+]
+},
+{
+"name": "Barbell row",
+"group": "back",
+"aliases": [
+"bent over row",
+"bent over barbell row",
+"bb row",
+"barbell bent over row",
+"bent row"
+]
+},
+{
+"name": "Pendlay row",
+"group": "back",
+"aliases": [
+"pendlay"
+]
+},
+{
+"name": "Dumbbell row",
+"group": "back",
+"aliases": [
+"db row",
+"one arm row",
+"single arm row",
+"one arm dumbbell row",
+"single arm dumbbell row",
+"dumbbell rows"
+]
+},
+{
+"name": "Chest-supported row",
+"group": "back",
+"aliases": [
+"chest supported row",
+"incline dumbbell row",
+"chest supported dumbbell row"
+]
+},
+{
+"name": "T-bar row",
+"group": "back",
+"aliases": [
+"t bar row",
+"tbar row",
+"landmine row"
+]
+},
+{
+"name": "Machine row",
+"group": "back",
+"aliases": [
+"row machine",
+"seated machine row",
+"hammer strength row",
+"plate loaded row"
+]
+},
+{
+"name": "Seal row",
+"group": "back",
+"aliases": [
+"seal rows"
+]
+},
+{
+"name": "Inverted row",
+"group": "back",
+"aliases": [
+"bodyweight row",
+"australian pull up",
+"ring row"
+]
+},
+{
+"name": "Rows",
+"group": "back",
+"aliases": [
+"row"
+]
+},
+{
+"name": "Back extension",
+"group": "back",
+"aliases": [
+"hyperextension",
+"hyper extension",
+"back hyper",
+"45 degree back extension",
+"roman chair"
+]
+},
+{
+"name": "Good morning",
+"group": "legs",
+"aliases": [
+"good mornings"
+]
+},
+{
+"name": "Shrugs",
+"group": "back",
+"aliases": [
+"shrug",
+"barbell shrug",
+"trap shrug"
+]
+},
+{
+"name": "Dumbbell shrugs",
+"group": "back",
+"aliases": [
+"dumbbell shrug",
+"db shrug"
+]
+},
+{
+"name": "Face pulls",
+"group": "shoulders",
+"aliases": [
+"face pull",
+"rope face pull",
+"cable face pull"
+]
+},
+{
+"name": "Shoulder press",
+"group": "shoulders",
+"aliases": [
+"shoulders",
+"shoulder press machine",
+"machine shoulder press",
+"seated shoulder press"
+]
+},
+{
+"name": "Overhead press",
+"group": "shoulders",
+"aliases": [
+"ohp",
+"military press",
+"barbell overhead press",
+"standing press",
+"barbell shoulder press",
+"standing overhead press"
+]
+},
+{
+"name": "Dumbbell shoulder press",
+"group": "shoulders",
+"aliases": [
+"dumbbell press overhead",
+"db shoulder press",
+"seated dumbbell press",
+"dumbbell overhead press",
+"seated dumbbell shoulder press"
+]
+},
+{
+"name": "Arnold press",
+"group": "shoulders",
+"aliases": [
+"arnolds",
+"arnold dumbbell press"
+]
+},
+{
+"name": "Push press",
+"group": "shoulders",
+"aliases": [
+"push presses"
+]
+},
+{
+"name": "Smith machine shoulder press",
+"group": "shoulders",
+"aliases": [
+"smith shoulder press",
+"smith overhead press"
+]
+},
+{
+"name": "Lateral raises",
+"group": "shoulders",
+"aliases": [
+"lateral raise",
+"side raise",
+"side raises",
+"laterals",
+"lat raise",
+"dumbbell lateral raise",
+"side lateral raise"
+]
+},
+{
+"name": "Cable lateral raises",
+"group": "shoulders",
+"aliases": [
+"cable lateral raise",
+"cable side raise",
+"single arm cable lateral"
+]
+},
+{
+"name": "Machine lateral raises",
+"group": "shoulders",
+"aliases": [
+"machine lateral raise",
+"lateral raise machine"
+]
+},
+{
+"name": "Front raises",
+"group": "shoulders",
+"aliases": [
+"front raise",
+"dumbbell front raise",
+"plate front raise",
+"plate raise"
+]
+},
+{
+"name": "Rear delt fly",
+"group": "shoulders",
+"aliases": [
+"rear delt flye",
+"reverse fly",
+"reverse flye",
+"bent over reverse fly",
+"rear delt raise",
+"rear fly"
+]
+},
+{
+"name": "Reverse pec deck",
+"group": "shoulders",
+"aliases": [
+"rear delt machine",
+"reverse pec deck fly",
+"rear delt pec deck"
+]
+},
+{
+"name": "Cable rear delt fly",
+"group": "shoulders",
+"aliases": [
+"cable reverse fly",
+"cable rear delt"
+]
+},
+{
+"name": "Upright row",
+"group": "shoulders",
+"aliases": [
+"upright rows",
+"barbell upright row",
+"cable upright row"
+]
+},
+{
+"name": "Landmine shoulder press",
+"group": "shoulders",
+"aliases": [
+"landmine overhead press"
+]
+},
+{
+"name": "Bicep curls",
+"group": "arms",
+"aliases": [
+"curl",
+"curls",
+"bicep curl",
+"biceps curl",
+"dumbbell curl",
+"dumbbell bicep curl",
+"bis",
+"biceps"
+]
+},
+{
+"name": "Barbell curl",
+"group": "arms",
+"aliases": [
+"barbell bicep curl",
+"bb curl",
+"straight bar curl",
+"standing barbell curl"
+]
+},
+{
+"name": "EZ-bar curl",
+"group": "arms",
+"aliases": [
+"ez bar curl",
+"ez curl",
+"e z bar curl"
+]
+},
+{
+"name": "Hammer curls",
+"group": "arms",
+"aliases": [
+"hammer curl",
+"dumbbell hammer curl",
+"neutral grip curl"
+]
+},
+{
+"name": "Rope hammer curl",
+"group": "arms",
+"aliases": [
+"cable hammer curl",
+"rope curl"
+]
+},
+{
+"name": "Incline dumbbell curl",
+"group": "arms",
+"aliases": [
+"incline curl",
+"incline bicep curl"
+]
+},
+{
+"name": "Preacher curl",
+"group": "arms",
+"aliases": [
+"preacher curls",
+"ez bar preacher curl",
+"dumbbell preacher curl"
+]
+},
+{
+"name": "Machine preacher curl",
+"group": "arms",
+"aliases": [
+"preacher curl machine",
+"machine curl",
+"bicep curl machine"
+]
+},
+{
+"name": "Concentration curl",
+"group": "arms",
+"aliases": [
+"concentration curls",
+"bicep concentration curl",
+"seated concentration curl"
+]
+},
+{
+"name": "Cable curl",
+"group": "arms",
+"aliases": [
+"cable curls",
+"bicep cable curl",
+"cable bicep curl",
+"straight bar cable curl"
+]
+},
+{
+"name": "Bayesian curl",
+"group": "arms",
+"aliases": [
+"bayesian cable curl",
+"behind the body cable curl"
+]
+},
+{
+"name": "Spider curl",
+"group": "arms",
+"aliases": [
+"spider curls"
+]
+},
+{
+"name": "Reverse curl",
+"group": "arms",
+"aliases": [
+"reverse curls",
+"reverse grip curl",
+"reverse barbell curl"
+]
+},
+{
+"name": "Drag curl",
+"group": "arms",
+"aliases": [
+"drag curls"
+]
+},
+{
+"name": "Zottman curl",
+"group": "arms",
+"aliases": [
+"zottman curls"
+]
+},
+{
+"name": "Wrist curl",
+"group": "arms",
+"aliases": [
+"wrist curls",
+"forearm curl"
+]
+},
+{
+"name": "Reverse wrist curl",
+"group": "arms",
+"aliases": [
+"reverse wrist curls",
+"wrist extension"
+]
+},
+{
+"name": "Farmer's carry",
+"group": "other",
+"aliases": [
+"farmers carry",
+"farmers walk",
+"farmer walk",
+"farmers walks"
+]
+},
+{
+"name": "Tricep pushdown",
+"group": "arms",
+"aliases": [
+"pushdown",
+"tricep push down",
+"triceps pushdown",
+"cable pushdown",
+"tricep cable pushdown",
+"straight bar pushdown",
+"bar pushdown",
+"v bar pushdown"
+]
+},
+{
+"name": "Rope pushdown",
+"group": "arms",
+"aliases": [
+"rope tricep pushdown",
+"tricep rope pushdown",
+"rope push down",
+"tricep rope",
+"rope extension"
+]
+},
+{
+"name": "Reverse-grip pushdown",
+"group": "arms",
+"aliases": [
+"reverse grip pushdown",
+"underhand pushdown",
+"reverse grip tricep pushdown"
+]
+},
+{
+"name": "Single-arm pushdown",
+"group": "arms",
+"aliases": [
+"single arm pushdown",
+"one arm pushdown",
+"single arm tricep pushdown"
+]
+},
+{
+"name": "Tricep extension",
+"group": "arms",
+"aliases": [
+"triceps extension",
+"tri extension",
+"tricep extensions"
+]
+},
+{
+"name": "Overhead tricep extension",
+"group": "arms",
+"aliases": [
+"overhead extension",
+"overhead triceps extension",
+"dumbbell overhead extension",
+"seated overhead extension",
+"dumbbell tricep extension",
+"french press"
+]
+},
+{
+"name": "Cable overhead tricep extension",
+"group": "arms",
+"aliases": [
+"cable overhead extension",
+"rope overhead extension",
+"overhead rope extension",
+"overhead cable extension",
+"cable tricep extension"
+]
+},
+{
+"name": "Single-arm overhead extension",
+"group": "arms",
+"aliases": [
+"single arm overhead extension",
+"one arm overhead extension",
+"one arm tricep extension"
+]
+},
+{
+"name": "Machine tricep extension",
+"group": "arms",
+"aliases": [
+"tricep extension machine",
+"triceps machine",
+"tricep machine"
+]
+},
+{
+"name": "Skull crushers",
+"group": "arms",
+"aliases": [
+"skull crusher",
+"skullcrusher",
+"lying tricep extension",
+"lying triceps extension",
+"ez bar skull crusher",
+"nose breakers"
+]
+},
+{
+"name": "Dumbbell skull crushers",
+"group": "arms",
+"aliases": [
+"dumbbell skull crusher",
+"dumbbell lying extension"
+]
+},
+{
+"name": "JM press",
+"group": "arms",
+"aliases": [
+"jm presses"
+]
+},
+{
+"name": "Tricep kickback",
+"group": "arms",
+"aliases": [
+"kickback",
+"kickbacks",
+"dumbbell kickback",
+"tricep kickbacks",
+"triceps kickback"
+]
+},
+{
+"name": "Cable kickback",
+"group": "arms",
+"aliases": [
+"cable tricep kickback",
+"cable kickbacks"
+]
+},
+{
+"name": "Bench dips",
+"group": "arms",
+"aliases": [
+"bench dip",
+"tricep dips",
+"tricep dip"
+]
+},
+{
+"name": "Diamond push-ups",
+"group": "arms",
+"aliases": [
+"diamond pushup",
+"diamond push up",
+"close grip push up"
+]
+},
+{
+"name": "Squat",
+"group": "legs",
+"aliases": [
+"squats",
+"back squat",
+"barbell squat",
+"back squats",
+"high bar squat",
+"low bar squat"
+]
+},
+{
+"name": "Front squat",
+"group": "legs",
+"aliases": [
+"front squats",
+"barbell front squat"
+]
+},
+{
+"name": "Goblet squat",
+"group": "legs",
+"aliases": [
+"goblet squats",
+"dumbbell goblet squat",
+"kettlebell goblet squat"
+]
+},
+{
+"name": "Smith machine squat",
+"group": "legs",
+"aliases": [
+"smith squat",
+"smith squats"
+]
+},
+{
+"name": "Hack squat",
+"group": "legs",
+"aliases": [
+"hack squats",
+"hack squat machine",
+"machine hack squat"
+]
+},
+{
+"name": "Pendulum squat",
+"group": "legs",
+"aliases": [
+"pendulum squats"
+]
+},
+{
+"name": "Belt squat",
+"group": "legs",
+"aliases": [
+"belt squats"
+]
+},
+{
+"name": "Box squat",
+"group": "legs",
+"aliases": [
+"box squats"
+]
+},
+{
+"name": "Leg press",
+"group": "legs",
+"aliases": [
+"leg presses",
+"45 degree leg press",
+"leg press machine",
+"sled press"
+]
+},
+{
+"name": "Single-leg leg press",
+"group": "legs",
+"aliases": [
+"single leg press",
+"one leg press"
+]
+},
+{
+"name": "Bulgarian split squat",
+"group": "legs",
+"aliases": [
+"bulgarian split squats",
+"bulgarians",
+"rear foot elevated split squat",
+"bss",
+"split squat bulgarian"
+]
+},
+{
+"name": "Split squat",
+"group": "legs",
+"aliases": [
+"split squats",
+"static lunge"
+]
+},
+{
+"name": "Lunges",
+"group": "legs",
+"aliases": [
+"lunge",
+"dumbbell lunge",
+"forward lunge",
+"dumbbell lunges"
+]
+},
+{
+"name": "Walking lunges",
+"group": "legs",
+"aliases": [
+"walking lunge"
+]
+},
+{
+"name": "Reverse lunges",
+"group": "legs",
+"aliases": [
+"reverse lunge"
+]
+},
+{
+"name": "Step-ups",
+"group": "legs",
+"aliases": [
+"step up",
+"stepup",
+"box step up",
+"dumbbell step up"
+]
+},
+{
+"name": "Leg extension",
+"group": "legs",
+"aliases": [
+"leg extensions",
+"quad extension",
+"quad extensions",
+"knee extension"
+]
+},
+{
+"name": "Leg curl",
+"group": "legs",
+"aliases": [
+"leg curls",
+"hamstring curl",
+"hamstring curls",
+"ham curl"
+]
+},
+{
+"name": "Lying leg curl",
+"group": "legs",
+"aliases": [
+"lying hamstring curl",
+"prone leg curl"
+]
+},
+{
+"name": "Seated leg curl",
+"group": "legs",
+"aliases": [
+"seated hamstring curl"
+]
+},
+{
+"name": "Standing leg curl",
+"group": "legs",
+"aliases": [
+"single leg curl",
+"standing hamstring curl"
+]
+},
+{
+"name": "Nordic curl",
+"group": "legs",
+"aliases": [
+"nordic hamstring curl",
+"nordics"
+]
+},
+{
+"name": "Romanian deadlift",
+"group": "legs",
+"aliases": [
+"rdl",
+"rdls",
+"romanian deadlifts",
+"barbell rdl",
+"romanian"
+]
+},
+{
+"name": "Dumbbell Romanian deadlift",
+"group": "legs",
+"aliases": [
+"dumbbell rdl",
+"db rdl"
+]
+},
+{
+"name": "Stiff-leg deadlift",
+"group": "legs",
+"aliases": [
+"stiff leg deadlift",
+"stiff legged deadlift",
+"sldl"
+]
+},
+{
+"name": "Single-leg Romanian deadlift",
+"group": "legs",
+"aliases": [
+"single leg rdl",
+"single leg deadlift",
+"one leg rdl"
+]
+},
+{
+"name": "Hip thrust",
+"group": "legs",
+"aliases": [
+"hip thrusts",
+"barbell hip thrust",
+"glute thrust"
+]
+},
+{
+"name": "Machine hip thrust",
+"group": "legs",
+"aliases": [
+"hip thrust machine"
+]
+},
+{
+"name": "Glute bridge",
+"group": "legs",
+"aliases": [
+"glute bridges",
+"bridge",
+"hip bridge"
+]
+},
+{
+"name": "Cable glute kickback",
+"group": "legs",
+"aliases": [
+"glute kickback",
+"glute kickbacks",
+"cable kickback glute",
+"donkey kick"
+]
+},
+{
+"name": "Hip abduction",
+"group": "legs",
+"aliases": [
+"abduction",
+"hip abductor",
+"abductor machine",
+"outer thigh machine",
+"abductors"
+]
+},
+{
+"name": "Hip adduction",
+"group": "legs",
+"aliases": [
+"adduction",
+"hip adductor",
+"adductor machine",
+"inner thigh machine",
+"adductors"
+]
+},
+{
+"name": "Calf raises",
+"group": "legs",
+"aliases": [
+"calf raise",
+"calves",
+"calf",
+"standing calf raise",
+"standing calf raises"
+]
+},
+{
+"name": "Seated calf raises",
+"group": "legs",
+"aliases": [
+"seated calf raise",
+"seated calf",
+"seated calf extension",
+"seated calf machine"
+]
+},
+{
+"name": "Leg press calf raises",
+"group": "legs",
+"aliases": [
+"calf press",
+"leg press calf raise",
+"calf press on leg press"
+]
+},
+{
+"name": "Smith machine calf raises",
+"group": "legs",
+"aliases": [
+"smith calf raise"
+]
+},
+{
+"name": "Kettlebell swing",
+"group": "legs",
+"aliases": [
+"kettlebell swings",
+"kb swing",
+"swings"
+]
+},
+{
+"name": "Sled push",
+"group": "legs",
+"aliases": [
+"prowler push",
+"sled"
+]
+},
+{
+"name": "Box jumps",
+"group": "legs",
+"aliases": [
+"box jump"
+]
+},
+{
+"name": "Plank",
+"group": "core",
+"aliases": [
+"planks",
+"front plank"
+]
+},
+{
+"name": "Side plank",
+"group": "core",
+"aliases": [
+"side planks"
+]
+},
+{
+"name": "Crunches",
+"group": "core",
+"aliases": [
+"crunch",
+"ab crunch",
+"ab crunches"
+]
+},
+{
+"name": "Cable crunch",
+"group": "core",
+"aliases": [
+"cable crunches",
+"kneeling cable crunch",
+"rope crunch"
+]
+},
+{
+"name": "Machine crunch",
+"group": "core",
+"aliases": [
+"ab machine",
+"crunch machine",
+"abdominal machine"
+]
+},
+{
+"name": "Sit-ups",
+"group": "core",
+"aliases": [
+"situp",
+"sit up",
+"sit ups"
+]
+},
+{
+"name": "Decline sit-ups",
+"group": "core",
+"aliases": [
+"decline situp",
+"decline sit up"
+]
+},
+{
+"name": "Hanging leg raises",
+"group": "core",
+"aliases": [
+"hanging leg raise",
+"leg raises hanging",
+"toes to bar"
+]
+},
+{
+"name": "Hanging knee raises",
+"group": "core",
+"aliases": [
+"hanging knee raise",
+"knee raises"
+]
+},
+{
+"name": "Captain's chair leg raise",
+"group": "core",
+"aliases": [
+"captains chair",
+"vertical knee raise",
+"roman chair leg raise"
+]
+},
+{
+"name": "Lying leg raises",
+"group": "core",
+"aliases": [
+"leg raises",
+"leg raise",
+"lying leg raise"
+]
+},
+{
+"name": "Russian twists",
+"group": "core",
+"aliases": [
+"russian twist"
+]
+},
+{
+"name": "Ab wheel rollout",
+"group": "core",
+"aliases": [
+"ab wheel",
+"ab rollout",
+"rollouts",
+"ab roller"
+]
+},
+{
+"name": "Pallof press",
+"group": "core",
+"aliases": [
+"pallof"
+]
+},
+{
+"name": "Woodchopper",
+"group": "core",
+"aliases": [
+"wood chop",
+"cable woodchop",
+"woodchoppers",
+"cable chop"
+]
+},
+{
+"name": "Dead bug",
+"group": "core",
+"aliases": [
+"dead bugs"
+]
+},
+{
+"name": "Bicycle crunches",
+"group": "core",
+"aliases": [
+"bicycle crunch",
+"bicycles"
+]
+},
+{
+"name": "Mountain climbers",
+"group": "core",
+"aliases": [
+"mountain climber"
+]
+},
+{
+"name": "Oblique crunch",
+"group": "core",
+"aliases": [
+"side crunch",
+"oblique crunches"
+]
+},
+{
+"name": "Dumbbell side bend",
+"group": "core",
+"aliases": [
+"side bend",
+"side bends"
+]
+},
+{
+"name": "Power clean",
+"group": "other",
+"aliases": [
+"power cleans",
+"clean"
+]
+},
+{
+"name": "Hang clean",
+"group": "other",
+"aliases": [
+"hang cleans"
+]
+},
+{
+"name": "Clean and jerk",
+"group": "other",
+"aliases": [
+"clean and jerks",
+"clean jerk"
+]
+},
+{
+"name": "Snatch",
+"group": "other",
+"aliases": [
+"snatches",
+"power snatch"
+]
+},
+{
+"name": "Thruster",
+"group": "other",
+"aliases": [
+"thrusters"
+]
+},
+{
+"name": "Burpees",
+"group": "other",
+"aliases": [
+"burpee"
+]
+},
+{
+"name": "Battle ropes",
+"group": "other",
+"aliases": [
+"battle rope",
+"ropes"
+]
+},
+{
+"name": "Rowing machine",
+"group": "other",
+"aliases": [
+"rower",
+"erg",
+"rowing",
+"row erg"
+]
+},
+{
+"name": "Treadmill",
+"group": "other",
+"aliases": [
+"running",
+"run",
+"jog",
+"treadmill run"
+]
+},
+{
+"name": "Stationary bike",
+"group": "other",
+"aliases": [
+"bike",
+"cycling",
+"spin bike",
+"assault bike",
+"air bike"
+]
+},
+{
+"name": "Elliptical",
+"group": "other",
+"aliases": [
+"cross trainer"
+]
+},
+{
+"name": "Stair climber",
+"group": "other",
+"aliases": [
+"stairmaster",
+"stair master",
+"stairs"
+]
+},
+{
+"name": "Jump rope",
+"group": "other",
+"aliases": [
+"skipping",
+"skipping rope"
+]
+}
+]
+}
