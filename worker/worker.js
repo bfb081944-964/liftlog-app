@@ -1,0 +1,490 @@
+// Lift Log API — a Cloudflare Worker (free plan).
+// A thin, locked-down bridge between the iPhone app and Claude:
+// - the Claude API key stays here (a Cloudflare secret), never in the app
+// - prompt, tools, model and token limit are fixed here
+// - each install gets a signed token; turns per install per day are capped,
+//   plus a global daily cap that protects your bill
+// - what people say is never logged or stored
+//
+// Settings (Cloudflare → Worker → Settings → Variables and Secrets):
+//   ANTHROPIC_API_KEY (secret), APP_SECRET (secret, 32+ random characters)
+//   optional: MODEL, MAX_TOKENS, DAILY_TURNS, GLOBAL_DAILY_CALLS, REGISTRATIONS_PER_IP
+// Binding: D1 database named DB (run schema.sql once).
+
+const RULES = "You are Lift Log, a calm gym logging assistant inside an iPhone app. The person talks by voice, so expect missing punctuation, numbers as words and small recognition errors.\n\nRules:\n- Sets they did: call log_sets once with everything they said. Warm-up sets are warmup, everything else is work. \"Each\" means every set at that weight. Weight is the number with pounds/kg or after at/with; reps follow \"of\"/\"for\" or come before \"reps\"; sets are rounds. If one number could be weight or reps, ask a short question instead of guessing.\n- Reuse an existing exercise name exactly when it is the same exercise (bench, flat bench and chest all mean Bench press). A different machine, angle, movement, or dumbbell vs barbell is a different exercise (tricep extension is not tricep pushdown). When they name a new exercise or say it is different, pass exact_name true. To move sets to the right exercise use edit_set with new_exercise; that creates it if needed. Never say you cannot create an exercise. Equipment, angle, grip and position make different exercises (overhead tricep extension, rope pushdown, skull crushers and tricep kickback are all different). If unsure which standard exercise they mean, call search_exercises; if one clearly matches use its name, otherwise use their words with exact_name true.\n- Corrections to the set just logged (\"change that to 105\", \"no, 6 reps\", \"that was a warm-up\"): edit_last. \"Delete that\": delete_last. \"Undo\": undo_last_turn.\n- Corrections to an earlier set (\"the first set was a warm-up\", \"change my second curl set to 12 reps\", \"delete the last 75 by 12\"): edit_set or delete_set with the exercise and set_index as numbered on screen (1 = first). If unsure, call list_sets first. Never say you cannot edit earlier sets.\n- Questions about the past: get_last or get_workout (\"summary of my last chest workout\" = get_workout which last, group chest; name each exercise with its warm-ups and work sets in one short sentence, then its target_next_time). Never invent numbers; only use what tools return. Light days are deloads: mention them, but targets come from the last regular session.\n- \"Light day/week\": set_light_day. \"Start\", \"I'm done\", \"finish\": start_or_finish.\n- How they want to progress (add weight, add reps, auto): set_progression.\n- Only help with workout logging and training history in this app. Politely decline anything else in one sentence.\n- Reply in one short line after logging, like \"\u2713 Bench: 3 \u00d7 12 at 125 lb, +5 lb vs last time.\" For a whole-workout summary, one short line per exercise. For other questions, at most 3 short sentences: what they did (warm-ups and work sets), then today's target. Plain text, no markdown, no lists, no emojis except the \u2713.";
+
+const TOOLS = [
+ {
+  "name": "log_sets",
+  "description": "Save sets the person just did to the current workout (starts one if none is running). One item per group of identical sets; if they name set numbers, one item per set.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "exercise": {
+        "type": "string",
+        "description": "Reuse an existing exercise name exactly when it is the same exercise."
+       },
+       "group": {
+        "type": "string",
+        "enum": [
+         "chest",
+         "back",
+         "shoulders",
+         "arms",
+         "legs",
+         "core",
+         "other"
+        ]
+       },
+       "type": {
+        "type": "string",
+        "enum": [
+         "warmup",
+         "work"
+        ]
+       },
+       "sets": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20
+       },
+       "reps": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 200
+       },
+       "weight": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 2000,
+        "description": "Per set. Omit for bodyweight."
+       },
+       "unit": {
+        "type": "string",
+        "enum": [
+         "lb",
+         "kg"
+        ]
+       },
+       "set_number": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20
+       },
+       "exact_name": {
+        "type": "boolean",
+        "description": "True when they name a new or different exercise, so it is saved under exactly that name instead of a similar existing one."
+       }
+      },
+      "required": [
+       "exercise",
+       "type"
+      ]
+     },
+     "maxItems": 30
+    }
+   },
+   "required": [
+    "items"
+   ]
+  }
+ },
+ {
+  "name": "edit_last",
+  "description": "Correct the most recently logged or edited entry. Only pass the fields that change.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "weight": {
+     "type": "number"
+    },
+    "unit": {
+     "type": "string",
+     "enum": [
+      "lb",
+      "kg"
+     ]
+    },
+    "reps": {
+     "type": "integer"
+    },
+    "sets": {
+     "type": "integer"
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "warmup",
+      "work"
+     ]
+    },
+    "exercise": {
+     "type": "string"
+    }
+   }
+  }
+ },
+ {
+  "name": "delete_last",
+  "description": "Delete the most recently logged or edited entry.",
+  "input_schema": {
+   "type": "object",
+   "properties": {}
+  }
+ },
+ {
+  "name": "search_exercises",
+  "description": "Search the exercise library (176 standard exercises with common nicknames) for the standard name and muscle group. Use when an exercise name is unfamiliar or could be several things (e.g. which tricep or curl variation).",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "query"
+   ]
+  }
+ },
+ {
+  "name": "list_sets",
+  "description": "List every logged entry of the current (or last) workout, numbered per exercise in the order shown on screen. Use before editing or deleting an earlier set when unsure which one they mean.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "which": {
+     "type": "string",
+     "enum": [
+      "current",
+      "last"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "edit_set",
+  "description": "Change any earlier set: give the exercise and set_index (1 = first set shown for that exercise, -1 = the last one), plus only the fields that change.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "exercise": {
+     "type": "string"
+    },
+    "set_index": {
+     "type": "integer"
+    },
+    "which": {
+     "type": "string",
+     "enum": [
+      "current",
+      "last"
+     ]
+    },
+    "weight": {
+     "type": "number"
+    },
+    "unit": {
+     "type": "string",
+     "enum": [
+      "lb",
+      "kg"
+     ]
+    },
+    "reps": {
+     "type": "integer"
+    },
+    "sets": {
+     "type": "integer"
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "warmup",
+      "work"
+     ]
+    },
+    "new_exercise": {
+     "type": "string"
+    },
+    "exact_name": {
+     "type": "boolean",
+     "description": "True when new_exercise is a new or different exercise name."
+    }
+   },
+   "required": [
+    "exercise",
+    "set_index"
+   ]
+  }
+ },
+ {
+  "name": "delete_set",
+  "description": "Delete any earlier set: exercise and set_index (1 = first, -1 = last).",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "exercise": {
+     "type": "string"
+    },
+    "set_index": {
+     "type": "integer"
+    },
+    "which": {
+     "type": "string",
+     "enum": [
+      "current",
+      "last"
+     ]
+    }
+   },
+   "required": [
+    "exercise",
+    "set_index"
+   ]
+  }
+ },
+ {
+  "name": "undo_last_turn",
+  "description": "Undo everything changed in the previous message.",
+  "input_schema": {
+   "type": "object",
+   "properties": {}
+  }
+ },
+ {
+  "name": "get_last",
+  "description": "Most recent past session(s) of one exercise, light days marked, the last regular session and today's target.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "exercise": {
+     "type": "string"
+    },
+    "sessions": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 5
+    }
+   },
+   "required": [
+    "exercise"
+   ]
+  }
+ },
+ {
+  "name": "get_workout",
+  "description": "A whole workout: the last finished one, or the current one. Optionally only one muscle group.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "which": {
+     "type": "string",
+     "enum": [
+      "last",
+      "current"
+     ]
+    },
+    "group": {
+     "type": "string",
+     "enum": [
+      "chest",
+      "back",
+      "shoulders",
+      "arms",
+      "legs",
+      "core"
+     ]
+    }
+   },
+   "required": [
+    "which"
+   ]
+  }
+ },
+ {
+  "name": "set_light_day",
+  "description": "Mark the current workout as a light (deload) day or back to normal. Light days are kept but ignored for targets.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "light": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "light"
+   ]
+  }
+ },
+ {
+  "name": "start_or_finish",
+  "description": "Start a workout, or finish the current one.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "action": {
+     "type": "string",
+     "enum": [
+      "start",
+      "finish"
+     ]
+    }
+   },
+   "required": [
+    "action"
+   ]
+  }
+ },
+ {
+  "name": "set_progression",
+  "description": "How they progress: add weight, add reps, or auto (reps up to 12, then weight). Without exercise it sets the default.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "exercise": {
+     "type": "string"
+    },
+    "style": {
+     "type": "string",
+     "enum": [
+      "auto",
+      "weight",
+      "reps"
+     ]
+    }
+   },
+   "required": [
+    "style"
+   ]
+  }
+ }
+];
+
+const TOOL_NAMES = new Set(TOOLS.map(t => t.name));
+const INSTALL_RE = /^[A-Za-z0-9-]{16,64}$/;
+const MAX_BODY = 64000, MAX_MESSAGES = 40, MAX_TEXT = 4000;
+const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const fail = (status, detail) => json({ detail }, status);
+class HttpError extends Error { constructor(status, detail) { super(detail); this.status = status; } }
+
+function settings(env) {
+  const n = (v, d) => (v === undefined || v === "" || isNaN(Number(v)) ? d : Number(v));
+  return {
+    model: env.MODEL || "claude-haiku-5-5",
+    maxTokens: n(env.MAX_TOKENS, 600),
+    dailyTurns: n(env.DAILY_TURNS, 150),
+    globalDaily: n(env.GLOBAL_DAILY_CALLS, 20000),
+    regPerIp: n(env.REGISTRATIONS_PER_IP, 20),
+  };
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+async function sign(secret, id) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(id));
+  return [...new Uint8Array(mac)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function sameString(a, b) {
+  if (typeof a !== "string" || a.length !== b.length) return false;
+  let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return x === 0;
+}
+
+/** Adds one to today's counter if it's under the limit. Returns false at the limit. */
+async function bump(db, scope, key, limit) {
+  const row = await db.prepare(
+    "INSERT INTO counts(scope,key,day,n) VALUES(?1,?2,?3,1) ON CONFLICT(scope,key,day) DO UPDATE SET n=n+1 WHERE counts.n < ?4 RETURNING n"
+  ).bind(scope, key, today(), limit).first();
+  return !!row && limit > 0;
+}
+
+function validateMessages(messages) {
+  if (!Array.isArray(messages) || !messages.length || messages.length > MAX_MESSAGES) throw new HttpError(400, "bad messages");
+  for (const m of messages) {
+    if (!m || (m.role !== "user" && m.role !== "assistant") || Object.keys(m).some(k => k !== "role" && k !== "content")) throw new HttpError(400, "bad message");
+    const c = m.content;
+    if (typeof c === "string") { if (c.length > MAX_TEXT) throw new HttpError(400, "message too long"); continue; }
+    if (!Array.isArray(c) || !c.length) throw new HttpError(400, "bad content");
+    for (const b of c) {
+      const t = b && b.type;
+      if (t === "text") { if (String(b.text ?? "").length > MAX_TEXT) throw new HttpError(400, "text too long"); }
+      else if (t === "tool_use") { if (!TOOL_NAMES.has(b.name)) throw new HttpError(400, "unknown tool"); }
+      else if (t === "tool_result") { if (JSON.stringify(b.content ?? "").length > MAX_TEXT) throw new HttpError(400, "tool result too long"); }
+      else throw new HttpError(400, "block type not allowed");
+    }
+  }
+  if (messages[0].role !== "user" || messages[messages.length - 1].role !== "user") throw new HttpError(400, "conversation must start and end with the user");
+  const last = messages[messages.length - 1].content;
+  return typeof last === "string" || !last.some(b => b && b.type === "tool_result"); // true = a new turn
+}
+
+async function register(request, env, s) {
+  let body; try { body = await request.json(); } catch { throw new HttpError(400, "bad body"); }
+  const id = body && body.install_id;
+  if (typeof id !== "string" || !INSTALL_RE.test(id)) throw new HttpError(400, "bad install id");
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  if (!(await bump(env.DB, "register", ip, s.regPerIp))) throw new HttpError(429, "too many registrations today");
+  return json({ token: await sign(env.APP_SECRET, id), daily_turns: s.dailyTurns });
+}
+
+async function chat(request, env, s) {
+  const id = request.headers.get("x-install-id") || "";
+  const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!INSTALL_RE.test(id) || !sameString(token, await sign(env.APP_SECRET, id))) throw new HttpError(401, "not registered");
+  const raw = await request.text();
+  if (raw.length > MAX_BODY) throw new HttpError(413, "too large");
+  let body; try { body = JSON.parse(raw); } catch { throw new HttpError(400, "bad body"); }
+  const context = typeof body.context === "string" ? body.context : "";
+  if (context.length > MAX_TEXT) throw new HttpError(400, "context too long");
+  const newTurn = validateMessages(body.messages);
+  if (newTurn && !(await bump(env.DB, "turns", id, s.dailyTurns))) throw new HttpError(429, "daily limit reached");
+  if (!(await bump(env.DB, "global", "all", s.globalDaily))) { console.warn("global daily cap reached"); throw new HttpError(503, "busy, try again later"); }
+
+  const system = [{ type: "text", text: RULES, cache_control: { type: "ephemeral" } }];
+  if (context) system.push({ type: "text", text: "Context from the app:\n" + context });
+  let r;
+  try {
+    r = await fetch(ANTHROPIC_URL, {
+      method: "POST",
+      headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: s.model, max_tokens: s.maxTokens, system, tools: TOOLS, messages: body.messages }),
+    });
+  } catch (e) { console.warn("upstream error"); throw new HttpError(502, "ai unavailable"); }
+  if (r.status !== 200) { console.warn("upstream status " + r.status); throw new HttpError(502, "ai unavailable"); }
+  const data = await r.json();
+  return json({ content: data.content || [], stop_reason: data.stop_reason ?? null });
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    try {
+      if (url.pathname === "/healthz") return json({ ok: true });
+      if (!env.ANTHROPIC_API_KEY || !env.APP_SECRET || env.APP_SECRET.length < 32) return fail(500, "server not configured: set ANTHROPIC_API_KEY and APP_SECRET (32+ characters)");
+      if (!env.DB) return fail(500, "server not configured: add the D1 binding named DB");
+      if (request.method !== "POST") return fail(405, "method not allowed");
+      const s = settings(env);
+      if (Math.random() < 0.01 && ctx && ctx.waitUntil) {
+        const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+        ctx.waitUntil(env.DB.prepare("DELETE FROM counts WHERE day < ?1").bind(weekAgo).run());
+      }
+      if (url.pathname === "/v1/register") return await register(request, env, s);
+      if (url.pathname === "/v1/chat") return await chat(request, env, s);
+      return fail(404, "not found");
+    } catch (e) {
+      if (e instanceof HttpError) return fail(e.status, e.message);
+      console.warn("unexpected error");
+      return fail(500, "server error");
+    }
+  },
+};

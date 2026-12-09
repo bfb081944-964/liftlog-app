@@ -1,0 +1,9 @@
+# Only needed if you deploy from a command line. The setup guide uses the Cloudflare website instead.
+name = "liftlog-api"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "liftlog"
+database_id = "PASTE-YOUR-D1-DATABASE-ID"
