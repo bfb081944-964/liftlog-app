@@ -48,6 +48,7 @@ jobs:
       - name: Run tests on the iPhone simulator
         working-directory: ios
         run: |
+          set -o pipefail
           SIM=$(xcrun simctl list devices available | grep -oE "iPhone [0-9]+( Pro)?" | head -1)
           echo "Testing on $SIM"
           xcodebuild test -project LiftLog.xcodeproj -scheme LiftLog \
@@ -65,13 +66,14 @@ jobs:
       - name: Archive (signed in the cloud)
         working-directory: ios
         run: |
+          set -o pipefail
           xcodebuild archive -project LiftLog.xcodeproj -scheme LiftLog -configuration Release \
             -destination "generic/platform=iOS" -archivePath build/LiftLog.xcarchive \
             -allowProvisioningUpdates \
             -authenticationKeyPath ~/private_keys/AuthKey.p8 \
             -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
             -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
-            DEVELOPMENT_TEAM="$TEAM_ID" 2>&1 | (command -v xcbeautify >/dev/null && xcbeautify || cat)
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_IDENTITY="Apple Distribution" 2>&1 | (command -v xcbeautify >/dev/null && xcbeautify || cat)
 
       - name: Upload to App Store Connect / TestFlight
         working-directory: ios
