@@ -17,7 +17,7 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(resolve("incline dumbbell"), "Incline dumbbell press")
         XCTAssertEqual(Exercises.defaultGroup(for: "Cable crossover"), .chest)
         XCTAssertEqual(resolve("tricep extension"), "Tricep extension")
-        XCTAssertEqual(resolve("overhead tricep extension"), "Tricep extension")
+        XCTAssertEqual(resolve("overhead tricep extension"), "Overhead tricep extension")
         XCTAssertEqual(resolve("rope pushdown"), "Rope pushdown")
         XCTAssertEqual(resolve("pushdowns"), "Tricep pushdown")
         XCTAssertEqual(resolve("skull crushers"), "Skull crushers")
