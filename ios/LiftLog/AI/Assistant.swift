@@ -16,6 +16,8 @@ final class Assistant {
     private(set) var reply: Reply?
     private(set) var busy = false
     private(set) var recent: [Exchange] = []
+    /// Text to put in the typing box for the person to edit and send (from a tapped example).
+    var draft: String?
 
     static let baseURL: URL = {
         let s = Bundle.main.object(forInfoDictionaryKey: "LLApiBaseURL") as? String ?? ""
