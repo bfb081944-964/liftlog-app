@@ -3,8 +3,8 @@ import Foundation
 import Observation
 import Speech
 
-/// Tap to talk: listens with Apple's speech recognition (on the device when
-/// supported), stops by itself after a short pause, and hands back the text.
+/// Tap to talk: listens with Apple's speech recognition (helped by the person's
+/// exercise names), stops by itself after a short pause, and hands back the text.
 /// Music ducks while listening and comes back afterwards.
 @MainActor
 @Observable
@@ -22,6 +22,8 @@ final class VoiceInput {
     private var onDone: ((String) -> Void)?
 
     var isListening: Bool { state == .listening }
+    /// Exercise names the person has logged; given to the recognizer as hints.
+    var hints: [String] = []
 
     func toggle(onDone: @escaping (String) -> Void) async {
         if isListening { stop(send: true) } else { await start(onDone: onDone) }
@@ -40,8 +42,14 @@ final class VoiceInput {
             let req = SFSpeechAudioBufferRecognitionRequest()
             req.shouldReportPartialResults = true
             req.taskHint = .dictation
-            if recognizer.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
-            req.contextualStrings = ["warm-up", "sets", "reps", "pounds", "bench", "deadlift", "squat", "lat pulldown", "light day", "undo"]
+            // Apple's server recognizer is far better in a noisy gym; it falls back to on-device when offline.
+            req.requiresOnDeviceRecognition = false
+            req.addsPunctuation = false
+            let base = ["warm-up", "warm-up sets", "work sets", "sets", "reps", "pounds", "kilos", "light day", "undo",
+                        "bench press", "seated cable row", "cable row", "lat pulldown", "deadlift", "squat", "leg press",
+                        "tricep pushdown", "tricep extension", "bicep curls", "hammer curls", "lateral raises", "shoulder press",
+                        "incline dumbbell press", "Romanian deadlift", "face pulls", "pull-ups", "chin-ups", "dumbbell row"]
+            req.contextualStrings = Array((hints + base).prefix(100))
             request = req
 
             let input = engine.inputNode
