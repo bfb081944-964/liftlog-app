@@ -62,7 +62,7 @@ struct TalkBar: View {
         if voice.isListening { return voice.transcript.isEmpty ? "Listening…" : voice.transcript }
         if assistant.busy { return "Thinking…" }
         if store.focus != nil { return "Tap the mic and say the change" }
-        return "Tap the mic: “bench 3 sets of 10 at 135” or “what did I do last time?”"
+        return "Tap and say: exercise, sets, reps, weight"
     }
 }
 
