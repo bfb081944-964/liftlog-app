@@ -446,6 +446,8 @@ async function chat(request, env, s) {
   let body; try { body = JSON.parse(raw); } catch { throw new HttpError(400, "bad body"); }
   const context = typeof body.context === "string" ? body.context : "";
   if (context.length > MAX_TEXT) throw new HttpError(400, "context too long");
+  // Older app builds may echo thinking blocks back; drop them instead of rejecting the request.
+  if (Array.isArray(body.messages)) for (const m of body.messages) if (m && Array.isArray(m.content)) m.content = m.content.filter(b => !(b && (b.type === "thinking" || b.type === "redacted_thinking")));
   const newTurn = validateMessages(body.messages);
   if (newTurn && !(await bump(env.DB, "turns", id, s.dailyTurns))) throw new HttpError(429, "daily limit reached");
   if (!(await bump(env.DB, "global", "all", s.globalDaily))) { console.warn("global daily cap reached"); throw new HttpError(503, "busy, try again later"); }
@@ -457,12 +459,14 @@ async function chat(request, env, s) {
     r = await fetch(ANTHROPIC_URL, {
       method: "POST",
       headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: s.model, max_tokens: s.maxTokens, system, tools: TOOLS, messages: body.messages }),
+      body: JSON.stringify({ model: s.model, max_tokens: s.maxTokens, thinking: { type: "disabled" }, system, tools: TOOLS, messages: body.messages }),
     });
   } catch (e) { console.warn("upstream error"); throw new HttpError(502, "ai unavailable"); }
   if (r.status !== 200) { console.warn("upstream status " + r.status); throw new HttpError(502, "ai unavailable"); }
   const data = await r.json();
-  return json({ content: data.content || [], stop_reason: data.stop_reason ?? null });
+  // The app only needs text and tool calls; never pass thinking blocks back to it.
+  const content = (data.content || []).filter(b => b && (b.type === "text" || b.type === "tool_use"));
+  return json({ content, stop_reason: data.stop_reason ?? null });
 }
 
 export default {
