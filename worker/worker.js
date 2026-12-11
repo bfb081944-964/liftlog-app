@@ -465,8 +465,18 @@ async function chat(request, env, s) {
   if (r.status !== 200) { console.warn("upstream status " + r.status); throw new HttpError(502, "ai unavailable"); }
   const data = await r.json();
   // The app only needs text and tool calls; never pass thinking blocks back to it.
-  const content = (data.content || []).filter(b => b && (b.type === "text" || b.type === "tool_use"));
+  let content = (data.content || []).filter(b => b && (b.type === "text" || b.type === "tool_use"));
+  // Without its thinking step the model sometimes reasons in plain text first; the person should only see the final part.
+  content = content.map(b => b.type === "text" ? { ...b, text: dropReasoning(b.text) } : b);
   return json({ content, stop_reason: data.stop_reason ?? null });
+}
+
+// Drops leading paragraphs where the model talks to itself ("The user said...", "I should ask...").
+const SELF_TALK = /\b(the user|the person|they said|they didn'?t|I should|I need to|I'll|I will|per the rules|likely means|probably means|the rules)\b/i;
+function dropReasoning(text) {
+  const parts = String(text).trim().split(/\n\s*\n/);
+  while (parts.length > 1 && SELF_TALK.test(parts[0])) parts.shift();
+  return parts.join("\n\n").trim();
 }
 
 export default {
