@@ -16,7 +16,7 @@ struct TalkBar: View {
             if let r = assistant.reply { ReplyCard(reply: r, showRecent: $showRecent) }
             HStack(spacing: 12) {
                 Button {
-                    Task { await voice.toggle { text in Task { await assistant.send(text) } } }
+                    Task { voice.hints = store.knownNames; await voice.toggle { text in Task { await assistant.send(text) } } }
                 } label: {
                     ZStack {
                         Circle().fill(voice.isListening ? Color.red : Color.green)
@@ -62,7 +62,7 @@ struct TalkBar: View {
         if voice.isListening { return voice.transcript.isEmpty ? "Listening…" : voice.transcript }
         if assistant.busy { return "Thinking…" }
         if store.focus != nil { return "Tap the mic and say the change" }
-        return "Tap the mic: log a set or ask"
+        return "Tap the mic: “bench 3 sets of 10 at 135” or “what did I do last time?”"
     }
 }
 
