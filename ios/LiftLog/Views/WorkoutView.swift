@@ -65,7 +65,7 @@ struct WorkoutView: View {
             Spacer()
         }
         if order.isEmpty {
-            Text("Say your first set, like “bench, 2 warm-up sets at 45, then 3 sets of 12 at 125”.\n\nOr ask “what did I do on bench last time?”")
+            Text("Tap the mic and say your first set, like “bench press, 3 sets of 10 at 135”.")
                 .foregroundStyle(.secondary).padding(20).frame(maxWidth: .infinity)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
         }
@@ -105,36 +105,46 @@ struct WorkoutView: View {
     }
 
     @ViewBuilder private var idleView: some View {
-        Button { store.startWorkout() } label: {
-            Text("Start workout").font(.title3.weight(.semibold)).frame(maxWidth: .infinity).frame(height: 56)
-        }
-        .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 14))
-        Text("Or just tap the mic and say your first set. It starts on its own.")
-            .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
-
         if let last = store.finishedWorkouts.last {
-            Text("Last workout").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8)
+            Text("Last time").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
             NavigationLink { WorkoutDetailView(workout: last) } label: { WorkoutCard(workout: last) }.buttonStyle(.plain)
         }
-
-        Text("Tap one to try, or tap the mic and say your own").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8)
-        VStack(spacing: 0) {
-            ForEach(["What did I do on bench last time?", "Show my last legs workout", "What should I aim for on squat?"], id: \.self) { q in
-                Button { Task { await assistant.send(q) } } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "mic.fill").font(.caption).foregroundStyle(.green)
-                            .frame(width: 28, height: 28).background(Color.green.opacity(0.15), in: Circle())
-                        Text("“\(q)”").foregroundStyle(.primary)
-                        Spacer()
+        // Examples teach what you can say; they step aside once someone has a few workouts.
+        if store.finishedWorkouts.count < 3 {
+            Text("Try saying").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8)
+            VStack(spacing: 0) {
+                ForEach(Array(Self.examples.enumerated()), id: \.offset) { i, ex in
+                    Button {
+                        // A logging example goes into the typing box to edit (never logs a made-up set);
+                        // the question runs straight away.
+                        if ex.ask { Task { await assistant.send(ex.text) } } else { assistant.draft = ex.text }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: ex.ask ? "questionmark" : "mic.fill").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                                .frame(width: 28, height: 28).background(Color.green.opacity(0.15), in: Circle())
+                            Text("“\(ex.text)”").foregroundStyle(.primary).multilineTextAlignment(.leading)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 12)
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .buttonStyle(.plain)
+                    if i < Self.examples.count - 1 { Divider().padding(.leading, 56) }
                 }
-                .buttonStyle(.plain)
-                if q != "What should I aim for on squat?" { Divider().padding(.leading, 56) }
             }
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            Text("Say it your way. These are just examples.").font(.footnote).foregroundStyle(.secondary)
         }
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        Button("Start timer now") { store.startWorkout() }
+            .font(.subheadline.weight(.semibold)).foregroundStyle(.green)
+            .frame(maxWidth: .infinity).padding(.top, 4)
+            .accessibilityHint("Starts the workout clock before your first set")
     }
+
+    private static let examples: [(text: String, ask: Bool)] = [
+        ("Bench press, 3 sets of 10 at 135", false),
+        ("Squat 5 reps at 225", false),
+        ("What should I aim for on squat?", true)
+    ]
 
     private func duration(_ s: TimeInterval) -> String {
         let m = max(1, Int(s / 60)); return m < 60 ? "\(m) min" : "\(m / 60) h \(m % 60) min"

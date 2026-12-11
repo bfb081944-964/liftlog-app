@@ -56,13 +56,18 @@ struct TalkBar: View {
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6)
         .background(.bar)
         .sheet(isPresented: $showRecent) { RecentView() }
+        .onChange(of: assistant.draft) { _, d in
+            guard let d else { return }
+            typed = d; typing = true; focused = true; assistant.draft = nil
+        }
     }
 
     private var prompt: String {
         if voice.isListening { return voice.transcript.isEmpty ? "Listening…" : voice.transcript }
         if assistant.busy { return "Thinking…" }
         if store.focus != nil { return "Tap the mic and say the change" }
-        return "Tap and say: exercise, sets, reps, weight"
+        _ = store.revision
+        return store.active == nil ? "Tap and say your set" : "Say your next set"
     }
 }
 
