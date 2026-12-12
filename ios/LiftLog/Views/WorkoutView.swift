@@ -65,7 +65,7 @@ struct WorkoutView: View {
             Spacer()
         }
         if order.isEmpty {
-            Text("Tap the mic and say your first set, like “bench press, 3 sets of 10 at 135”.")
+            Text("Tap the mic and say your first set, like “bench press, 10 reps at 135”.")
                 .foregroundStyle(.secondary).padding(20).frame(maxWidth: .infinity)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
         }
@@ -105,46 +105,62 @@ struct WorkoutView: View {
     }
 
     @ViewBuilder private var idleView: some View {
-        if let last = store.finishedWorkouts.last {
+        let done = store.finishedWorkouts
+        if done.isEmpty {
+            // First run only: say what the app is for (NN/g: lead with what it does).
+            Text("Say your sets. Beat last time.").font(.title3).foregroundStyle(.secondary).padding(.top, -8)
+        }
+        if let last = done.last {
             Text("Last time").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
             NavigationLink { WorkoutDetailView(workout: last) } label: { WorkoutCard(workout: last) }.buttonStyle(.plain)
         }
         // Examples teach what you can say; they step aside once someone has a few workouts.
-        if store.finishedWorkouts.count < 3 {
+        if done.count < 3 {
+            let ex = examples(hasHistory: !done.isEmpty)
             Text("Try saying").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8)
             VStack(spacing: 0) {
-                ForEach(Array(Self.examples.enumerated()), id: \.offset) { i, ex in
+                ForEach(Array(ex.enumerated()), id: \.offset) { i, e in
                     Button {
-                        // A logging example goes into the typing box to edit (never logs a made-up set);
-                        // the question runs straight away.
-                        if ex.ask { Task { await assistant.send(ex.text) } } else { assistant.draft = ex.text }
+                        // A question runs straight away; a logging example goes into the typing box to edit,
+                        // so a made-up set is never saved.
+                        if e.ask && e.ready { Task { await assistant.send(e.text) } } else { assistant.draft = e.text }
                     } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: ex.ask ? "questionmark" : "mic.fill").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                            Image(systemName: "text.bubble").font(.footnote.weight(.semibold)).foregroundStyle(.green)
                                 .frame(width: 28, height: 28).background(Color.green.opacity(0.15), in: Circle())
-                            Text("“\(ex.text)”").foregroundStyle(.primary).multilineTextAlignment(.leading)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("“\(e.text)”").foregroundStyle(.primary).multilineTextAlignment(.leading)
+                                if !e.ready { Text("After your first workout").font(.caption).foregroundStyle(.secondary) }
+                            }
                             Spacer()
                         }
                         .padding(.horizontal, 16).padding(.vertical, 12)
                     }
                     .buttonStyle(.plain)
-                    if i < Self.examples.count - 1 { Divider().padding(.leading, 56) }
+                    .disabled(!e.ready)
+                    if i < ex.count - 1 { Divider().padding(.leading, 56) }
                 }
             }
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
             Text("Say it your way. These are just examples.").font(.footnote).foregroundStyle(.secondary)
         }
-        Button("Start timer now") { store.startWorkout() }
-            .font(.subheadline.weight(.semibold)).foregroundStyle(.green)
-            .frame(maxWidth: .infinity).padding(.top, 4)
+        Button("Start workout") { store.startWorkout() }
+            .font(.body.weight(.semibold)).foregroundStyle(.green)
+            .frame(maxWidth: .infinity).padding(.top, 6)
             .accessibilityHint("Starts the workout clock before your first set")
     }
 
-    private static let examples: [(text: String, ask: Bool)] = [
-        ("Bench press, 3 sets of 10 at 135", false),
-        ("Squat 5 reps at 225", false),
-        ("What did I do on bench last time?", true)
-    ]
+    /// First run: logging first (there is nothing to look up yet). With history: the notebook question first.
+    private func examples(hasHistory: Bool) -> [(text: String, ask: Bool, ready: Bool)] {
+        let u = store.unit.rawValue
+        let kg = u == "kg"
+        let a = kg ? "60" : "135", b = kg ? "100" : "225", c = kg ? "62.5" : "140"
+        let ask = "What did I do on bench last time?"
+        if hasHistory {
+            return [(ask, true, true), ("Bench press, 10 reps at \(c) \(u)", false, true), ("Squat, 3 sets of 5 at \(b) \(u)", false, true)]
+        }
+        return [("Bench press, 10 reps at \(a) \(u)", false, true), ("Squat, 3 sets of 5 at \(b) \(u)", false, true), (ask, true, false)]
+    }
 
     private func duration(_ s: TimeInterval) -> String {
         let m = max(1, Int(s / 60)); return m < 60 ? "\(m) min" : "\(m / 60) h \(m % 60) min"
