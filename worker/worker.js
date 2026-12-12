@@ -419,6 +419,7 @@ function validateMessages(messages) {
       const t = b && b.type;
       if (t === "text") { if (String(b.text ?? "").length > MAX_TEXT) throw new HttpError(400, "text too long"); }
       else if (t === "tool_use") { if (!TOOL_NAMES.has(b.name)) throw new HttpError(400, "unknown tool"); }
+      else if (t === "thinking" || t === "redacted_thinking") { if (JSON.stringify(b).length > 40000) throw new HttpError(400, "thinking block too long"); }
       else if (t === "tool_result") { if (JSON.stringify(b.content ?? "").length > MAX_TEXT) throw new HttpError(400, "tool result too long"); }
       else throw new HttpError(400, "block type not allowed");
     }
@@ -447,7 +448,7 @@ async function chat(request, env, s) {
   const context = typeof body.context === "string" ? body.context : "";
   if (context.length > MAX_TEXT) throw new HttpError(400, "context too long");
   // Older app builds may echo thinking blocks back; drop them instead of rejecting the request.
-  if (Array.isArray(body.messages)) for (const m of body.messages) if (m && Array.isArray(m.content)) m.content = m.content.filter(b => !(b && (b.type === "thinking" || b.type === "redacted_thinking")));
+  if (/haiku/.test(s.model) && Array.isArray(body.messages)) for (const m of body.messages) if (m && Array.isArray(m.content)) m.content = m.content.filter(b => !(b && (b.type === "thinking" || b.type === "redacted_thinking")));
   const newTurn = validateMessages(body.messages);
   body.messages = trimHistory(body.messages);
   if (newTurn && !(await bump(env.DB, "turns", id, s.dailyTurns))) throw new HttpError(429, "daily limit reached");
@@ -460,13 +461,14 @@ async function chat(request, env, s) {
     r = await fetch(ANTHROPIC_URL, {
       method: "POST",
       headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: s.model, max_tokens: s.maxTokens, thinking: { type: "disabled" }, system, tools: TOOLS, messages: body.messages }),
+      body: JSON.stringify({ model: s.model, max_tokens: /haiku/.test(s.model) ? s.maxTokens : Math.max(s.maxTokens, 2000), ...(/haiku/.test(s.model) ? { thinking: { type: "disabled" } } : {}), system, tools: TOOLS, messages: body.messages }),
     });
   } catch (e) { console.warn("upstream error"); throw new HttpError(502, "ai unavailable"); }
-  if (r.status !== 200) { console.warn("upstream status " + r.status); throw new HttpError(502, "ai unavailable"); }
+  if (r.status !== 200) { let detail = ""; try { detail = (await r.text()).slice(0, 300); } catch {} console.warn("upstream status " + r.status + " " + detail); throw new HttpError(502, "ai unavailable"); }
   const data = await r.json();
   // The app only needs text and tool calls; never pass thinking blocks back to it.
-  let content = (data.content || []).filter(b => b && (b.type === "text" || b.type === "tool_use"));
+  const keep = /haiku/.test(s.model) ? ["text", "tool_use"] : ["text", "tool_use", "thinking", "redacted_thinking"];
+  let content = (data.content || []).filter(b => b && keep.includes(b.type));
   // Without its thinking step the model sometimes reasons in plain text first; the person should only see the final part.
   content = content.map(b => b.type === "text" ? { ...b, text: dropReasoning(b.text) } : b);
   return json({ content, stop_reason: data.stop_reason ?? null });
