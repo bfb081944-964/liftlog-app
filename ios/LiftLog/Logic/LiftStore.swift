@@ -285,7 +285,17 @@ final class LiftStore {
         if let f = focus {
             s += "The person tapped \(f) to edit it by voice. Unless they name another exercise, \"it\", \"that\", \"the first set\", \"the second one\" and so on mean \(f) sets in the current workout: use list_sets, then edit_set or delete_set with exercise \"\(f)\". Sets they describe without an exercise name also go to \(f). "
         }
-        if let w = active { s += "A workout is running (\(title(w))\(w.isLight ? ", light day" : ""), started \(w.start.formatted(date: .omitted, time: .shortened))). " }
+        if let w = active {
+            s += "A workout is running (\(title(w))\(w.isLight ? ", light day" : ""), started \(w.start.formatted(date: .omitted, time: .shortened))). "
+            let es = w.sortedEntries
+            let order = uniqueNames(es)
+            if !order.isEmpty {
+                s += "Logged so far today: " + order.map { n in n + " " + Progress.compact(es.filter { $0.exercise == n }) }.joined(separator: "; ") + ". "
+                if let lastEx = es.last?.exercise, focus == nil {
+                    s += "Their most recent exercise is \(lastEx): a set they describe without naming an exercise (\"another set of 10 at 80\", \"same again\", \"next set 12 reps\") goes to \(lastEx). "
+                }
+            }
+        }
         else { s += "No workout is running; logging starts one. " }
         let names = knownNames
         s += "Exercises they have logged: " + (names.isEmpty ? "none yet" : names.prefix(80).joined(separator: ", ")) + "."
