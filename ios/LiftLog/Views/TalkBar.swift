@@ -13,7 +13,16 @@ struct TalkBar: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            if let r = assistant.reply { ReplyCard(reply: r, showRecent: $showRecent) }
+            if voice.isListening {
+                // Live words while speaking, big enough to read at arm's length.
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Listening…", systemImage: "waveform").font(.footnote.weight(.semibold)).foregroundStyle(.green)
+                    Text(voice.transcript.isEmpty ? "Say your set" : voice.transcript)
+                        .font(.title3.weight(.medium)).foregroundStyle(voice.transcript.isEmpty ? .secondary : .primary)
+                        .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(16).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            } else if let r = assistant.reply { ReplyCard(reply: r, showRecent: $showRecent) }
             HStack(spacing: 12) {
                 Button {
                     Task { voice.hints = store.knownNames; await voice.toggle { text in Task { await assistant.send(text) } } }
