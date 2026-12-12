@@ -91,7 +91,8 @@ final class Assistant {
                 let t = content.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined(separator: " ")
                 return t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Done." : t
             }
-            messages.append(["role": "assistant", "content": content.filter { ["text", "tool_use"].contains($0["type"] as? String ?? "") }])
+            // Echo exactly what the server sent (it already drops what the current model does not need back).
+            messages.append(["role": "assistant", "content": content])
             var results: [[String: Any]] = []
             for u in uses {
                 let out = store.runTool(u["name"] as? String ?? "", u["input"] as? [String: Any] ?? [:])
