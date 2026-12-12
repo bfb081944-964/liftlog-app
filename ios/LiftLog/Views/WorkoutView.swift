@@ -143,7 +143,7 @@ struct WorkoutView: View {
     private static let examples: [(text: String, ask: Bool)] = [
         ("Bench press, 3 sets of 10 at 135", false),
         ("Squat 5 reps at 225", false),
-        ("What should I aim for on squat?", true)
+        ("What did I do on bench last time?", true)
     ]
 
     private func duration(_ s: TimeInterval) -> String {
