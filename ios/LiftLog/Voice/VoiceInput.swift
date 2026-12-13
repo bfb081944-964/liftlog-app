@@ -13,6 +13,10 @@ final class VoiceInput {
     private(set) var state: State = .idle
     private(set) var transcript = ""
     private(set) var level: Float = 0
+    /// When a pause will send what was heard; shown as a countdown so a breath mid-sentence doesn't cut you off.
+    private(set) var sendAt: Date?
+    /// Pause after the last word before sending. Same as the web version: people breathe between "warm-up" and the numbers.
+    static let pause: Double = 3.0
 
     private let recognizer = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
     private let engine = AVAudioEngine()
@@ -62,7 +66,7 @@ final class VoiceInput {
             engine.prepare()
             try engine.start()
             state = .listening
-            armSilence(seconds: 6)   // nothing said at all: give up after 6 s
+            armSilence(seconds: 8, countdown: false)   // nothing said at all: give up after 8 s
 
             task = recognizer.recognitionTask(with: req) { [weak self] result, error in
                 let text = result?.bestTranscription.formattedString
@@ -73,7 +77,7 @@ final class VoiceInput {
                     if let text {
                         self.transcript = text
                         if isFinal { self.stop(send: true); return }
-                        self.armSilence(seconds: 1.6)
+                        self.armSilence(seconds: Self.pause, countdown: true)
                     }
                     if failed, self.isListening { self.stop(send: true) }
                 }
@@ -88,6 +92,7 @@ final class VoiceInput {
     func stop(send: Bool) {
         guard isListening || engine.isRunning else { return }
         silence?.cancel()
+        sendAt = nil
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
         request?.endAudio()
@@ -102,8 +107,9 @@ final class VoiceInput {
         if send, !text.isEmpty { done?(text) }
     }
 
-    private func armSilence(seconds: Double) {
+    private func armSilence(seconds: Double, countdown: Bool) {
         silence?.cancel()
+        sendAt = countdown ? Date.now.addingTimeInterval(seconds) : nil
         silence = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
