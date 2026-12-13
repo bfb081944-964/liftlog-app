@@ -48,13 +48,13 @@ final class Assistant {
         store.beginTurn()
         var answer: String
         var upsell = false
-        if pro.aiTurnsLeft == 0 {
+        if !pro.smartAllowed(finishedWorkouts: store.finishedWorkouts.count, activeWorkout: store.active?.id) {
             answer = store.offlineReply(text)
             upsell = true
         } else {
             do {
                 answer = try await converse(text)
-                pro.useAITurn()
+                pro.useAITurn(finishedWorkouts: store.finishedWorkouts.count, activeWorkout: store.active?.id)
             } catch AIError.limit {
                 answer = store.turnHasChanges ? "Saved." : store.offlineReply(text) + " (Daily AI limit reached, so I used simple mode.)"
             } catch AIError.network {
