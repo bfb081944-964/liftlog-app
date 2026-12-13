@@ -149,7 +149,7 @@ struct WorkoutView: View {
         VStack(alignment: .leading, spacing: 0) {
             step(1, "Tap the mic", detail: "The green button at the bottom.", example: nil, action: nil)
             Divider().padding(.leading, 56)
-            step(2, "Say your set", detail: nil, example: logEx) {
+            step(2, "Say your set", detail: "Cardio too: “Stationary bike, 50 minutes, 10 km”", example: logEx) {
                 // A demo: show what a saved set looks like without saving a made-up one.
                 assistant.show("✓ Bench press: 1 × 10 at \(w) \(u).\nThat's how a set gets saved. This was only an example, so nothing was saved. Tap the mic to log a real one.", heard: logEx)
             }
