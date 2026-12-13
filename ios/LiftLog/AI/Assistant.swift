@@ -38,7 +38,7 @@ final class Assistant {
         reply = Reply(heard: r.heard, text: "Undone.", ops: [])
     }
 
-    func show(_ text: String, ops: [LiftStore.Op] = []) { reply = Reply(heard: "", text: text, ops: ops) }
+    func show(_ text: String, ops: [LiftStore.Op] = [], heard: String = "") { reply = Reply(heard: heard, text: text, ops: ops) }
 
     func send(_ raw: String) async {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
