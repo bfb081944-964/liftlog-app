@@ -41,7 +41,12 @@ struct SettingsView: View {
                     else if pro.isPro { Label("Pro unlocked. Thank you!", systemImage: "checkmark.seal.fill").foregroundStyle(.green) }
                     else {
                         Button("Unlock Pro (\(pro.price))") { pro.showPaywall = true }
-                        Text("Free today: \(pro.aiTurnsLeft) of \(ProStore.freeAITurnsPerDay) smart messages left.").foregroundStyle(.secondary)
+                        let trial = pro.trialLeft(finishedWorkouts: store.finishedWorkouts.count)
+                        if trial > 0 {
+                            Text("Free trial: unlimited smart messages for your next \(trial) workout\(trial == 1 ? "" : "s"). Then \(ProStore.freeAITurnsPerDay) a day.").foregroundStyle(.secondary)
+                        } else {
+                            Text("Free today: \(pro.aiTurnsLeft) of \(ProStore.freeAITurnsPerDay) smart messages left. A workout in progress is never cut off.").foregroundStyle(.secondary)
+                        }
                     }
                     Button("Restore purchase") { Task { await pro.restore() } }
                     if let m = pro.message { Text(m).foregroundStyle(.secondary) }
