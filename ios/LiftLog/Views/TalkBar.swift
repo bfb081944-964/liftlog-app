@@ -76,7 +76,7 @@ struct TalkBar: View {
         if assistant.busy { return "Thinking…" }
         if store.focus != nil { return "Tap the mic and say the change" }
         _ = store.revision
-        return store.active == nil ? "Tap and say your set" : "Say your next set"
+        return store.active == nil ? "Say a set or ask a question" : "Say your next set"
     }
 }
 
