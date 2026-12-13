@@ -81,7 +81,7 @@ final class Assistant {
         var messages: [[String: Any]] = []
         // Only the last exchange, and only if it was in the last 15 minutes: enough for "make that 3 sets",
         // without old (possibly wrong) replies confusing the next answer.
-        for e in recent.suffix(1) where Date.now.timeIntervalSince(e.t) < 15 * 60 { messages.append(["role": "user", "content": e.q]); messages.append(["role": "assistant", "content": e.a]) }
+        for e in recent.suffix(4) where Date.now.timeIntervalSince(e.t) < 15 * 60 { messages.append(["role": "user", "content": e.q]); messages.append(["role": "assistant", "content": e.a]) }
         messages.append(["role": "user", "content": text])
         for _ in 0..<6 {
             let res = try await post("/v1/chat", ["messages": messages, "context": store.aiContext()])
