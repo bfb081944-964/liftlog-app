@@ -129,7 +129,7 @@ struct WorkoutView: View {
         if done.count < 3 || showHow { howItWorks(hasHistory: !done.isEmpty) }
         if done.count >= 3 {
             // Experienced users can still find the steps again.
-            Button(showHow ? "Hide how it works" : "How it works") { withAnimation { showHow.toggle() } }
+            Button(showHow ? "Hide what you can say" : "What can I say?") { withAnimation { showHow.toggle() } }
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.green)
                 .frame(maxWidth: .infinity).padding(.top, 4)
         }
@@ -144,47 +144,48 @@ struct WorkoutView: View {
         let u = store.unit.rawValue
         let w = u == "kg" ? (hasHistory ? "62.5" : "60") : (hasHistory ? "140" : "135")
         let logEx = "Bench press, 10 reps at \(w) \(u)"
+        let cardioEx = "Stationary bike, 50 minutes, 10 km"
         let askEx = "What did I do on bench last time?"
-        Text("How it works").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8)
+        Text("Tap the green mic and say").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8)
         VStack(alignment: .leading, spacing: 0) {
-            step(1, "Tap the mic", detail: "The green button at the bottom.", example: nil, action: nil)
-            Divider().padding(.leading, 56)
-            step(2, "Say your set", detail: "Cardio too: “Stationary bike, 50 minutes, 10 km”", example: logEx) {
+            // The three things you can do, each with equal weight (lifts, cardio, last time).
+            row("dumbbell.fill", "Log a lift", example: logEx) {
                 // A demo: show what a saved set looks like without saving a made-up one.
                 assistant.show("✓ Bench press: 1 × 10 at \(w) \(u).\nThat's how a set gets saved. This was only an example, so nothing was saved. Tap the mic to log a real one.", heard: logEx)
             }
             Divider().padding(.leading, 56)
-            step(3, "Ask what you did last time", detail: "So you know what to add next.", example: askEx) {
+            row("figure.indoor.cycle", "Log cardio", example: cardioEx) {
+                assistant.show("✓ Stationary bike: 50 min · 10 km (12 km/h).\nThat's how cardio gets saved. This was only an example, so nothing was saved. Tap the mic to log a real one.", heard: cardioEx)
+            }
+            Divider().padding(.leading, 56)
+            row("clock.arrow.circlepath", "Ask about last time", example: askEx) {
                 if hasHistory { Task { await assistant.send(askEx) } }
                 else { assistant.show("After your first workout, I'll answer this with your sets and weights from last time, so you know what to add next.", heard: askEx) }
             }
-            Text("No buttons, no typing.")
-                .font(.footnote).foregroundStyle(.secondary)
-                .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 14)
+            (Text("Then beat it: ").foregroundStyle(.green).fontWeight(.semibold) + Text("add a rep, a little weight, or a bit more distance.").foregroundStyle(.secondary))
+                .font(.footnote)
+                .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 14)
         }
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 
-    @ViewBuilder private func step(_ n: Int, _ title: String, detail: String?, example: String?, action: (() -> Void)?) -> some View {
+    @ViewBuilder private func row(_ icon: String, _ title: String, example: String, action: @escaping () -> Void) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Text("\(n)").font(.subheadline.weight(.bold)).foregroundStyle(.green)
+            Image(systemName: icon).font(.footnote.weight(.semibold)).foregroundStyle(.green)
                 .frame(width: 28, height: 28).background(Color.green.opacity(0.15), in: Circle())
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
-                if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
-                if let example, let action {
-                    Button(action: action) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("“\(example)”").foregroundStyle(.primary).multilineTextAlignment(.leading)
-                            Label("Tap to try", systemImage: "hand.tap").font(.caption.weight(.semibold)).foregroundStyle(.green)
-                        }
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                Button(action: action) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("“\(example)”").foregroundStyle(.primary).multilineTextAlignment(.leading)
+                        Label("Tap to try", systemImage: "hand.tap").font(.caption.weight(.semibold)).foregroundStyle(.green)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Shows what happens. Nothing is saved.")
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows what happens. Nothing is saved.")
             }
             Spacer(minLength: 0)
         }
