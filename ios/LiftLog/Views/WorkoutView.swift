@@ -106,60 +106,70 @@ struct WorkoutView: View {
 
     @ViewBuilder private var idleView: some View {
         let done = store.finishedWorkouts
-        if done.isEmpty {
-            // First run only: say what the app is for (NN/g: lead with what it does).
-            Text("Say your sets. Beat last time.").font(.title3).foregroundStyle(.secondary).padding(.top, -8)
-        }
+        // Always say what the app is for (NN/g: lead with what it does).
+        Text("Say your sets. Beat last time.").font(.title3).foregroundStyle(.secondary).padding(.top, -8)
         if let last = done.last {
             Text("Last time").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
             NavigationLink { WorkoutDetailView(workout: last) } label: { WorkoutCard(workout: last) }.buttonStyle(.plain)
         }
-        // Examples teach what you can say; they step aside once someone has a few workouts.
-        if done.count < 3 {
-            let ex = examples(hasHistory: !done.isEmpty)
-            Text("Try saying").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8)
-            VStack(spacing: 0) {
-                ForEach(Array(ex.enumerated()), id: \.offset) { i, e in
-                    Button {
-                        // A question runs straight away; a logging example goes into the typing box to edit,
-                        // so a made-up set is never saved.
-                        if e.ask && e.ready { Task { await assistant.send(e.text) } } else { assistant.draft = e.text }
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "text.bubble").font(.footnote.weight(.semibold)).foregroundStyle(.green)
-                                .frame(width: 28, height: 28).background(Color.green.opacity(0.15), in: Circle())
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("“\(e.text)”").foregroundStyle(.primary).multilineTextAlignment(.leading)
-                                if !e.ready { Text("After your first workout").font(.caption).foregroundStyle(.secondary) }
-                            }
-                            Spacer()
-                        }
-                        .padding(.horizontal, 16).padding(.vertical, 12)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!e.ready)
-                    if i < ex.count - 1 { Divider().padding(.leading, 56) }
-                }
-            }
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-            Text("Say it your way. These are just examples.").font(.footnote).foregroundStyle(.secondary)
-        }
-        Button("Start workout") { store.startWorkout() }
-            .font(.body.weight(.semibold)).foregroundStyle(.green)
+        // Teach the whole loop in place until someone has a few workouts (HIG: teach in context, no intro screens).
+        if done.count < 3 { howItWorks(hasHistory: !done.isEmpty) }
+        // Saying the first set starts the workout; this is only for people who want the clock running first.
+        Button("Start the timer first") { store.startWorkout() }
+            .font(.subheadline.weight(.semibold)).foregroundStyle(.green)
             .frame(maxWidth: .infinity).padding(.top, 6)
-            .accessibilityHint("Starts the workout clock before your first set")
+            .accessibilityHint("Your workout also starts on its own when you say your first set")
     }
 
-    /// First run: logging first (there is nothing to look up yet). With history: the notebook question first.
-    private func examples(hasHistory: Bool) -> [(text: String, ask: Bool, ready: Bool)] {
+    @ViewBuilder private func howItWorks(hasHistory: Bool) -> some View {
         let u = store.unit.rawValue
-        let kg = u == "kg"
-        let a = kg ? "60" : "135", b = kg ? "100" : "225", c = kg ? "62.5" : "140"
-        let ask = "What did I do on bench last time?"
-        if hasHistory {
-            return [(ask, true, true), ("Bench press, 10 reps at \(c) \(u)", false, true), ("Squat, 3 sets of 5 at \(b) \(u)", false, true)]
+        let w = u == "kg" ? (hasHistory ? "62.5" : "60") : (hasHistory ? "140" : "135")
+        let logEx = "Bench press, 10 reps at \(w) \(u)"
+        let askEx = "What did I do on bench last time?"
+        Text("How it works").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8)
+        VStack(alignment: .leading, spacing: 0) {
+            step(1, "Tap the mic", detail: "The green button at the bottom.", example: nil, action: nil)
+            Divider().padding(.leading, 56)
+            step(2, "Say your set", detail: nil, example: logEx) {
+                // A demo: show what a saved set looks like without saving a made-up one.
+                assistant.show("✓ Bench press: 1 × 10 at \(w) \(u).\nThat's how a set gets saved. This was only an example, so nothing was saved. Tap the mic to log a real one.", heard: logEx)
+            }
+            Divider().padding(.leading, 56)
+            step(3, "Ask what you did last time", detail: "So you know what to beat.", example: askEx) {
+                if hasHistory { Task { await assistant.send(askEx) } }
+                else { assistant.show("After your first workout, I'll answer this with your sets and weights from last time, so you know what to beat.", heard: askEx) }
+            }
+            Text("No buttons, no typing. Your gym notebook, by voice.")
+                .font(.footnote).foregroundStyle(.secondary)
+                .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 14)
         }
-        return [("Bench press, 10 reps at \(a) \(u)", false, true), ("Squat, 3 sets of 5 at \(b) \(u)", false, true), (ask, true, false)]
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    @ViewBuilder private func step(_ n: Int, _ title: String, detail: String?, example: String?, action: (() -> Void)?) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("\(n)").font(.subheadline.weight(.bold)).foregroundStyle(.green)
+                .frame(width: 28, height: 28).background(Color.green.opacity(0.15), in: Circle())
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
+                if let example, let action {
+                    Button(action: action) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("“\(example)”").foregroundStyle(.primary).multilineTextAlignment(.leading)
+                            Label("Tap to try", systemImage: "hand.tap").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shows what happens. Nothing is saved.")
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
     }
 
     private func duration(_ s: TimeInterval) -> String {
