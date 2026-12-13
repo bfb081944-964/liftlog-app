@@ -20,6 +20,14 @@ struct TalkBar: View {
                     Text(voice.transcript.isEmpty ? "Say your set" : voice.transcript)
                         .font(.title3.weight(.medium)).foregroundStyle(voice.transcript.isEmpty ? .secondary : .primary)
                         .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                    if let at = voice.sendAt {
+                        // Countdown after a pause, like the web version: keep talking to add more, or tap stop to send now.
+                        TimelineView(.animation) { ctx in
+                            let left = max(0, at.timeIntervalSince(ctx.date))
+                            ProgressView(value: VoiceInput.pause - left, total: VoiceInput.pause).tint(.green)
+                        }
+                        Text("Keep talking to add more, or tap ↑ to send now").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 .padding(16).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
             } else if let r = assistant.reply { ReplyCard(reply: r, showRecent: $showRecent) }
@@ -28,14 +36,14 @@ struct TalkBar: View {
                     Task { voice.hints = store.knownNames; await voice.toggle { text in Task { await assistant.send(text) } } }
                 } label: {
                     ZStack {
-                        Circle().fill(voice.isListening ? Color.red : Color.green)
+                        Circle().fill(voice.isListening ? Color.blue : Color.green)
                             .scaleEffect(voice.isListening ? 1 + CGFloat(voice.level) * 0.25 : 1)
                             .animation(.easeOut(duration: 0.1), value: voice.level)
-                        Image(systemName: voice.isListening ? "stop.fill" : "mic.fill").font(.title2.weight(.semibold)).foregroundStyle(.white)
+                        Image(systemName: voice.isListening ? "arrow.up" : "mic.fill").font(.title2.weight(.semibold)).foregroundStyle(.white)
                     }
                     .frame(width: 56, height: 56)
                 }
-                .accessibilityLabel(voice.isListening ? "Stop listening" : "Talk")
+                .accessibilityLabel(voice.isListening ? "Send" : "Talk")
                 .disabled(assistant.busy)
 
                 if typing {
@@ -52,10 +60,13 @@ struct TalkBar: View {
                     }
                     .buttonStyle(.plain)
                 }
-                Button { typing.toggle(); focused = typing } label: {
-                    Image(systemName: typing ? "xmark" : "keyboard").font(.title3).foregroundStyle(.secondary).frame(width: 44, height: 44)
+                Button {
+                    // While listening this throws the recording away; otherwise it switches to typing.
+                    if voice.isListening { voice.stop(send: false) } else { typing.toggle(); focused = typing }
+                } label: {
+                    Image(systemName: typing || voice.isListening ? "xmark" : "keyboard").font(.title3).foregroundStyle(.secondary).frame(width: 44, height: 44)
                 }
-                .accessibilityLabel(typing ? "Close keyboard" : "Type instead")
+                .accessibilityLabel(voice.isListening ? "Cancel, don't send" : typing ? "Close keyboard" : "Type instead")
             }
             if voice.state == .denied {
                 Text("Turn on Microphone and Speech Recognition for Lift Log in Settings, or tap the keyboard to type.")

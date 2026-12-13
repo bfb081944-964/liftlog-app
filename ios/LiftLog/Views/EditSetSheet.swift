@@ -10,6 +10,8 @@ struct EditSetSheet: View {
     @State private var reps = 0
     @State private var sets = 1
     @State private var warmup = false
+    @State private var minutes: Double = 0
+    @State private var distance: Double = 0
 
     var body: some View {
         // After "Delete set" the sheet can redraw once more while closing; don't touch a deleted model.
@@ -23,6 +25,13 @@ struct EditSetSheet: View {
     private var sheet: some View {
         NavigationStack {
             Form {
+                if entry.isCardio {
+                    Section {
+                        stepper("Minutes", value: minutes == 0 ? "–" : fmt(minutes), minus: { minutes = max(0, minutes - 1) }, plus: { minutes += 1 })
+                        stepper("Distance (\(entry.distanceUnit ?? "km"))", value: distance == 0 ? "–" : fmt(distance),
+                                minus: { distance = max(0, distance - 0.5) }, plus: { distance += 0.5 })
+                    }
+                } else {
                 Picker("Type", selection: $warmup) {
                     Text("Warm-up").tag(true)
                     Text("Work set").tag(false)
@@ -34,6 +43,7 @@ struct EditSetSheet: View {
                             minus: { weight = max(0, weight - entry.unit.increment) }, plus: { weight += entry.unit.increment })
                     stepper("Reps", value: reps == 0 ? "–" : "\(reps)", minus: { reps = max(0, reps - 1) }, plus: { reps += 1 })
                     stepper("Sets", value: "\(sets)", minus: { sets = max(1, sets - 1) }, plus: { sets += 1 })
+                }
                 }
                 Section {
                     Button("Delete set", role: .destructive) {
@@ -52,6 +62,7 @@ struct EditSetSheet: View {
             }
             .onAppear {
                 weight = entry.weight ?? 0; reps = entry.reps ?? 0; sets = entry.setCount; warmup = entry.isWarmup
+                minutes = entry.minutes ?? 0; distance = entry.distance ?? 0
             }
         }
         .presentationDetents([.medium, .large])
@@ -70,7 +81,8 @@ struct EditSetSheet: View {
     private func save() {
         store.beginTurn()
         // Only send sets when changed, so a numbered set ("Set 2") keeps its number.
-        let r = store.edit(entry.id, weight: weight, reps: reps, sets: sets != entry.setCount ? sets : nil, isWarmup: warmup)
+        let r = entry.isCardio ? store.edit(entry.id, minutes: minutes, distance: distance)
+            : store.edit(entry.id, weight: weight, reps: reps, sets: sets != entry.setCount ? sets : nil, isWarmup: warmup)
         let ops = store.endTurn()
         if let r, r.before != r.after { assistant.show("✓ \(r.exercise): \(r.before) → \(r.after)", ops: ops) }
         dismiss()

@@ -9,7 +9,7 @@ struct MainTabs: View {
             NavigationStack { HistoryView().withTalkBar() }
                 .tabItem { Label("History", systemImage: "calendar") }
             NavigationStack { LiftsView().withTalkBar() }
-                .tabItem { Label("Lifts", systemImage: "chart.line.uptrend.xyaxis") }
+                .tabItem { Label("Progress", systemImage: "chart.line.uptrend.xyaxis") }
         }
     }
 }
@@ -20,6 +20,7 @@ struct WorkoutView: View {
     @Query(sort: \Workout.start) private var workouts: [Workout]
     @State private var editing: SetEntry?
     @State private var expanded: Set<String> = []
+    @State private var collapsed: Set<String> = []   // the newest card starts open; these were closed by tapping
     @State private var showSettings = false
     @State private var showHow = false
 
@@ -72,19 +73,29 @@ struct WorkoutView: View {
         }
         ForEach(Array(order.enumerated()), id: \.element) { i, ex in
             let today = es.filter { $0.exercise == ex }
-            if i == 0 || expanded.contains(ex) {
+            if i == 0 ? !collapsed.contains(ex) : expanded.contains(ex) {
                 let focused = store.focus == ex
                 VStack(alignment: .leading, spacing: 10) {
-                    Button { store.focus = focused ? nil : ex } label: {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(ex).font(.headline).foregroundStyle(.primary)
-                            Spacer()
-                            Text(focused ? "Talking about this" : "Tap to edit by voice")
+                    HStack(alignment: .firstTextBaseline) {
+                        // Tap the name to close the card again.
+                        Button {
+                            withAnimation { expanded.remove(ex); collapsed.insert(ex); if focused { store.focus = nil } }
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text(ex).font(.headline).foregroundStyle(.primary)
+                                Image(systemName: "chevron.up").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(ex), close")
+                        Button { store.focus = focused ? nil : ex } label: {
+                            Text(focused ? "Talking about this" : "Edit by voice")
                                 .font(.caption.weight(focused ? .semibold : .regular)).foregroundStyle(focused ? Color.green : Color.secondary)
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Then tap the mic and say the change")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Then tap the mic and say the change")
                     FlowLayout { ForEach(today) { e in Button { editing = e } label: { SetChip(entry: e) }.buttonStyle(.plain) } }
                     TargetLines(exercise: ex, today: today, workout: w)
                 }
@@ -92,11 +103,12 @@ struct WorkoutView: View {
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
                 .overlay { if focused { RoundedRectangle(cornerRadius: 16).stroke(Color.green, lineWidth: 2) } }
             } else {
-                Button { expanded.insert(ex); store.focus = ex } label: {
+                Button { withAnimation { expanded.insert(ex); collapsed.remove(ex) }; store.focus = ex } label: {
                     HStack {
                         Text(ex).font(.headline).lineLimit(1).truncationMode(.tail)
                         Spacer(minLength: 12)
                         Text(Progress.compact(today)).foregroundStyle(.secondary).lineLimit(1).fixedSize().layoutPriority(1)
+                        Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     }
                     .padding(16).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
                 }

@@ -31,12 +31,16 @@ struct SetChip: View {
     let entry: SetEntry
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
+            if entry.isCardio {
+                Text(Progress.compact([entry])).font(.title3.weight(.semibold)).monospacedDigit()
+            } else {
             if entry.isWarmup { Text("W").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
             Text((entry.weight.map(fmt) ?? "BW") + (entry.reps.map { "×\($0)" } ?? ""))
                 .font(entry.isWarmup ? .body : .title2.weight(.semibold))
                 .foregroundStyle(entry.isWarmup ? .secondary : .primary)
                 .monospacedDigit()
             if entry.setCount > 1 { Text("× \(entry.setCount) sets").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+            }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .frame(minHeight: 44)

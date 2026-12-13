@@ -37,7 +37,8 @@ struct SettingsView: View {
                     Picker("How to progress", selection: $store.defaultStyle) { ForEach(ProgressionStyle.allCases) { Text($0.label).tag($0) } }
                 } footer: { Text("You can also set this per lift, or just say “for curls I only want to add reps”.") }
                 Section("Lift Log Pro") {
-                    if pro.isPro { Label("Pro unlocked. Thank you!", systemImage: "checkmark.seal.fill").foregroundStyle(.green) }
+                    if ProStore.isTestBuild && !pro.purchased { Label("Test build: Pro features are on", systemImage: "hammer.fill").foregroundStyle(.green) }
+                    else if pro.isPro { Label("Pro unlocked. Thank you!", systemImage: "checkmark.seal.fill").foregroundStyle(.green) }
                     else {
                         Button("Unlock Pro (\(pro.price))") { pro.showPaywall = true }
                         Text("Free today: \(pro.aiTurnsLeft) of \(ProStore.freeAITurnsPerDay) smart messages left.").foregroundStyle(.secondary)

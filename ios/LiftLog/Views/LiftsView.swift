@@ -30,8 +30,8 @@ struct LiftsView: View {
             }
         }
         .searchable(text: $search, prompt: "Search")
-        .overlay { if names.isEmpty { ContentUnavailableView("No lifts yet", systemImage: "chart.line.uptrend.xyaxis", description: Text("Lifts you log show up here.")) } }
-        .navigationTitle("Lifts")
+        .overlay { if names.isEmpty { ContentUnavailableView("No lifts yet", systemImage: "chart.line.uptrend.xyaxis", description: Text("Exercises and cardio you log show up here.")) } }
+        .navigationTitle("Progress")
     }
 
     private func chip(_ t: String, selected: Bool, _ action: @escaping () -> Void) -> some View {
@@ -61,7 +61,7 @@ struct LiftRow: View {
             Spacer(minLength: 12)
             if let last {
                 let t = Progress.top(last.entries)
-                let topText: String = t.weight > 0 ? fmt(t.weight) + " \(t.unit.rawValue)" + (t.maxReps.map { " × \($0)" } ?? "") : (t.maxReps.map { "\($0) reps" } ?? "BW")
+                let topText: String = Progress.isCardio(last.entries) ? Progress.compact(last.entries) : t.weight > 0 ? fmt(t.weight) + " \(t.unit.rawValue)" + (t.maxReps.map { " × \($0)" } ?? "") : (t.maxReps.map { "\($0) reps" } ?? "BW")
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(topText)
                         .fontWeight(.semibold).monospacedDigit()
@@ -75,6 +75,12 @@ struct LiftRow: View {
 }
 
 struct LiftDetailView: View {
+    /// Weight of the top set, or for cardio the distance (minutes when no distance).
+    static func metric(_ es: [SetEntry], cardio: Bool) -> Double {
+        guard cardio else { return Progress.top(es).weight }
+        let c = Progress.cardio(es)
+        return c.dist > 0 ? c.dist : c.min
+    }
     @Environment(LiftStore.self) private var store
     @Environment(ProStore.self) private var pro
     @Environment(Assistant.self) private var assistant
@@ -86,24 +92,28 @@ struct LiftDetailView: View {
         let _ = store.revision
         let ss = store.sessions(exercise)
         let reg = ss.filter { !$0.isLight }
-        let best = ss.map { Progress.top($0.entries).weight }.max() ?? 0
+        let cardio = ss.last.map { Progress.isCardio($0.entries) } ?? false
+        let metric: ([SetEntry]) -> Double = { es in Self.metric(es, cardio: cardio) }
+        let best = ss.map { metric($0.entries) }.max() ?? 0
+        let bestUnit = cardio ? (ss.last.map { Progress.cardio($0.entries).dist > 0 ? Progress.cardio($0.entries).unit : "min" } ?? "") : (ss.last.map { Progress.unit($0.entries).rawValue } ?? "")
+        let chartTitle = cardio ? (bestUnit == "min" ? "Minutes" : "Distance") : "Top work set"
         let t = store.target(exercise, skip: store.active)
         List {
             Section {
                 HStack {
-                    stat("Best", best > 0 ? fmt(best) + " " + (ss.last.map { Progress.unit($0.entries).rawValue } ?? "") : "BW")
+                    stat("Best", best > 0 ? fmt(best) + " " + bestUnit : "BW")
                     stat("Sessions", "\(ss.count)")
                     stat("Group", store.group(exercise).title)
                 }
             }
             if reg.count > 1, !pro.isPro {
-                Section("Top work set") { ProTeaser(text: "See this lift's progress chart.") }
+                Section(chartTitle) { ProTeaser(text: "See this lift's progress chart.") }
             }
             if reg.count > 1, pro.isPro {
-                Section("Top work set") {
+                Section(chartTitle) {
                     Chart(Array(reg.suffix(12).enumerated()), id: \.offset) { i, s in
-                        LineMark(x: .value("Date", s.date), y: .value("Weight", Progress.top(s.entries).weight)).foregroundStyle(.green)
-                        PointMark(x: .value("Date", s.date), y: .value("Weight", Progress.top(s.entries).weight)).foregroundStyle(.green)
+                        LineMark(x: .value("Date", s.date), y: .value("Value", metric(s.entries))).foregroundStyle(.green)
+                        PointMark(x: .value("Date", s.date), y: .value("Value", metric(s.entries))).foregroundStyle(.green)
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
                     .frame(height: 180)
