@@ -21,6 +21,7 @@ struct WorkoutView: View {
     @State private var editing: SetEntry?
     @State private var expanded: Set<String> = []
     @State private var showSettings = false
+    @State private var showHow = false
 
     var body: some View {
         let _ = store.revision
@@ -107,13 +108,19 @@ struct WorkoutView: View {
     @ViewBuilder private var idleView: some View {
         let done = store.finishedWorkouts
         // Always say what the app is for (NN/g: lead with what it does).
-        Text("Say your sets. Beat last time.").font(.title3).foregroundStyle(.secondary).padding(.top, -8)
+        Text("Log by voice, your gym notebook. Add a rep or a little weight each time.").font(.title3).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, -8)
         if let last = done.last {
             Text("Last time").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
             NavigationLink { WorkoutDetailView(workout: last) } label: { WorkoutCard(workout: last) }.buttonStyle(.plain)
         }
         // Teach the whole loop in place until someone has a few workouts (HIG: teach in context, no intro screens).
-        if done.count < 3 { howItWorks(hasHistory: !done.isEmpty) }
+        if done.count < 3 || showHow { howItWorks(hasHistory: !done.isEmpty) }
+        if done.count >= 3 {
+            // Experienced users can still find the steps again.
+            Button(showHow ? "Hide how it works" : "How it works") { withAnimation { showHow.toggle() } }
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.green)
+                .frame(maxWidth: .infinity).padding(.top, 4)
+        }
         // Saying the first set starts the workout; this is only for people who want the clock running first.
         Button("Start the timer first") { store.startWorkout() }
             .font(.subheadline.weight(.semibold)).foregroundStyle(.green)
@@ -135,11 +142,11 @@ struct WorkoutView: View {
                 assistant.show("✓ Bench press: 1 × 10 at \(w) \(u).\nThat's how a set gets saved. This was only an example, so nothing was saved. Tap the mic to log a real one.", heard: logEx)
             }
             Divider().padding(.leading, 56)
-            step(3, "Ask what you did last time", detail: "So you know what to beat.", example: askEx) {
+            step(3, "Ask what you did last time", detail: "So you know what to add next.", example: askEx) {
                 if hasHistory { Task { await assistant.send(askEx) } }
-                else { assistant.show("After your first workout, I'll answer this with your sets and weights from last time, so you know what to beat.", heard: askEx) }
+                else { assistant.show("After your first workout, I'll answer this with your sets and weights from last time, so you know what to add next.", heard: askEx) }
             }
-            Text("No buttons, no typing. Your gym notebook, by voice.")
+            Text("No buttons, no typing.")
                 .font(.footnote).foregroundStyle(.secondary)
                 .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 14)
         }
