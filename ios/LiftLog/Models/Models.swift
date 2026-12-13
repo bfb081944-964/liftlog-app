@@ -23,7 +23,7 @@ enum ProgressionStyle: String, Codable, CaseIterable, Identifiable {
 }
 
 enum MuscleGroup: String, Codable, CaseIterable, Identifiable {
-    case chest, back, shoulders, arms, legs, core, other
+    case chest, back, shoulders, arms, legs, core, cardio, other
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
 }
@@ -57,6 +57,10 @@ final class SetEntry {
     var weight: Double? = nil
     var unitRaw: String = WeightUnit.lb.rawValue
     var setNumber: Int? = nil
+    /// Cardio: minutes and/or distance instead of weight and reps.
+    var minutes: Double? = nil
+    var distance: Double? = nil
+    var distanceUnit: String? = nil
     var workout: Workout?
 
     init(exercise: String, date: Date = .now, isWarmup: Bool = false, sets: Int = 1, reps: Int? = nil,
@@ -76,6 +80,7 @@ final class SetEntry {
         set { unitRaw = newValue.rawValue }
     }
     var setCount: Int { setNumber != nil ? 1 : max(1, sets) }
+    var isCardio: Bool { minutes != nil || distance != nil }
 }
 
 /// Per-exercise settings that sync: muscle group, progression style, spoken aliases.
