@@ -143,7 +143,12 @@ enum Exercises {
         return known.first { let nk = key($0); return nk.contains(k) || k.contains(nk) }
     }
 
+    static let cardioLibrary: Set<String> = ["Rowing machine", "Treadmill", "Stationary bike", "Elliptical", "Stair climber", "Jump rope"]
+    static let cardioWords = "\\b(bike|biking|cycl\\w*|spin|treadmill|run|running|jog\\w*|walk\\w*|rower|rowing machine|elliptical|stair\\w*|stepper|ski ?erg|cardio|swim\\w*|jump rope)\\b"
+
     static func defaultGroup(for name: String) -> MuscleGroup {
+        let lowName = name.lowercased()
+        if cardioLibrary.contains(canonical(name)) || (RX.test(cardioWords, lowName) && !RX.test("cable|seated|barbell|dumbbell", lowName)) { return .cardio }
         if let g = libraryGroup[canonical(name)] { return g }
         let low = name.lowercased()
         return keywordGroups.first { RX.test($0.0, low) }?.1 ?? .other

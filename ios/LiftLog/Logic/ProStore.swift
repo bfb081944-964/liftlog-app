@@ -10,7 +10,16 @@ final class ProStore {
     static let freeHistoryDays = 30
     static let freeAITurnsPerDay = 15
 
-    private(set) var isPro = UserDefaults.standard.bool(forKey: "isPro")
+    private(set) var purchased = UserDefaults.standard.bool(forKey: "isPro")
+    /// TestFlight installs (and Xcode builds) get everything, so testers aren't stopped by the free limits.
+    static let isTestBuild: Bool = {
+        #if DEBUG
+        return true
+        #else
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        #endif
+    }()
+    var isPro: Bool { purchased || Self.isTestBuild }
     private(set) var product: Product?
     private(set) var busy = false
     var showPaywall = false
@@ -76,7 +85,7 @@ final class ProStore {
         if isPro { showPaywall = false }
     }
 
-    private func setPro(_ v: Bool) { isPro = v; UserDefaults.standard.set(v, forKey: "isPro") }
+    private func setPro(_ v: Bool) { purchased = v; UserDefaults.standard.set(v, forKey: "isPro") }
 
     // MARK: Free daily AI allowance (counted on the phone)
 

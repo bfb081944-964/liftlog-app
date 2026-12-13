@@ -11,8 +11,11 @@ struct LoggedItem: Equatable {
     var unit: WeightUnit?
     var group: MuscleGroup?
     var exactName = false
+    var minutes: Double? = nil
+    var distance: Double? = nil
+    var distanceUnit: String? = nil
 
-    var hasData: Bool { sets != nil || reps != nil || weight != nil || setNumber != nil }
+    var hasData: Bool { sets != nil || reps != nil || weight != nil || setNumber != nil || minutes != nil || distance != nil }
 }
 
 /// Offline reader for simple phrases, used when Claude can't be reached.

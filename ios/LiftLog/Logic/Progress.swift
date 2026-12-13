@@ -7,6 +7,14 @@ protocol SetLike {
     var reps: Int? { get }
     var weight: Double? { get }
     var unit: WeightUnit { get }
+    var minutes: Double? { get }
+    var distance: Double? { get }
+    var distanceUnit: String? { get }
+}
+extension SetLike {
+    var minutes: Double? { nil }
+    var distance: Double? { nil }
+    var distanceUnit: String? { nil }
 }
 extension SetEntry: SetLike {}
 
@@ -18,6 +26,28 @@ func fmt(_ d: Double) -> String {
 
 enum Progress {
     static let topReps = 12, lowReps = 8
+
+    // MARK: Cardio (minutes and/or distance)
+
+    struct Cardio { var min: Double; var dist: Double; var unit: String }
+    static func isCardio(_ es: [SetLike]) -> Bool { es.contains { $0.minutes != nil || $0.distance != nil } }
+    static func cardio(_ es: [SetLike]) -> Cardio {
+        let c = es.filter { $0.minutes != nil || $0.distance != nil }
+        return Cardio(min: c.reduce(0) { $0 + ($1.minutes ?? 0) }, dist: c.reduce(0) { $0 + ($1.distance ?? 0) },
+                      unit: c.compactMap { $0.distanceUnit }.first ?? "km")
+    }
+    static func pace(_ t: Cardio) -> String {
+        guard t.min > 0, t.dist > 0 else { return "" }
+        return String(format: "%.1f", t.dist / (t.min / 60)).replacingOccurrences(of: ".0", with: "") + " \(t.unit)/h"
+    }
+    /// "50 min · 10 km" (short) or "50 minutes, 10 km (12 km/h)" (words).
+    static func cardioText(_ t: Cardio, words: Bool, withPace: Bool = true) -> String {
+        var a: [String] = []
+        if t.min > 0 { a.append(fmt(t.min) + (words ? " minutes" : " min")) }
+        if t.dist > 0 { a.append(fmt(t.dist) + " " + t.unit) }
+        let p = withPace ? pace(t) : ""
+        return a.joined(separator: words ? ", " : " · ") + (p.isEmpty ? "" : (words ? " (\(p))" : " · \(p)"))
+    }
 
     static func expand(_ es: [SetLike]) -> [OneSet] {
         es.flatMap { e in Array(repeating: OneSet(weight: e.weight, reps: e.reps, warm: e.isWarmup), count: e.setCount) }
@@ -49,6 +79,7 @@ enum Progress {
 
     /// "2 warm-up sets at 45 lb, then 3 work sets of 12 at 125 lb" (words) or "3 × 12 @ 125 lb + 2 warm-ups".
     static func summary(_ es: [SetLike], words: Bool = false) -> String {
+        if isCardio(es) { return cardioText(cardio(es), words: words) }
         let W = es.filter { $0.isWarmup }, K = es.filter { !$0.isWarmup }
         if !words, !W.isEmpty, !K.isEmpty {
             let n = expand(W).count
@@ -71,6 +102,7 @@ enum Progress {
 
     /// One line: "3 sets · 130×12 lb".
     static func compact(_ es: [SetLike]) -> String {
+        if isCardio(es) { return cardioText(cardio(es), words: false, withPace: false) }
         let t = top(es)
         let best = t.weight > 0 ? fmt(t.weight) + (t.maxReps.map { "×\($0)" } ?? "") + " \(t.unit.rawValue)" : (t.maxReps.map { "\($0) reps" } ?? "BW")
         return "\(t.count) set\(t.count > 1 ? "s" : "") · \(best)"
@@ -81,6 +113,12 @@ enum Progress {
     }
 
     static func suggest(_ exercise: String, _ es: [SetLike], style: ProgressionStyle) -> String {
+        if isCardio(es) {
+            let t = cardio(es), inc = t.unit == "mi" ? 0.25 : 0.5
+            if t.min > 0, t.dist > 0 { return "Try \(fmt(t.dist + inc)) \(t.unit) in \(fmt(t.min)) min, or \(fmt(t.dist)) \(t.unit) a little faster." }
+            if t.dist > 0 { return "Try \(fmt(t.dist + inc)) \(t.unit)." }
+            return "Try \(fmt(t.min + 5)) min, or the same time a little harder."
+        }
         let t = top(es), u = t.unit.rawValue, inc = increment(exercise, t.unit)
         let sets = "\(t.count) set\(t.count > 1 ? "s" : "")"
         guard t.weight > 0 else {
@@ -101,6 +139,16 @@ enum Progress {
 
     /// "+5 lb", "+2 reps", "" when nothing went up or down.
     static func compare(_ now: [SetLike], _ prev: [SetLike]) -> String {
+        if isCardio(now) || isCardio(prev) {
+            let a = cardio(now), b = cardio(prev)
+            if a.dist > 0, b.dist > 0, a.min > 0, b.min > 0, a.dist == b.dist {
+                let d = b.min - a.min
+                return d == 0 ? "" : (d > 0 ? "+" : "−") + fmt(abs(d)) + " min " + (d > 0 ? "faster" : "slower")
+            }
+            if a.dist > 0, b.dist > 0 { let d = a.dist - b.dist; return d == 0 ? "" : (d > 0 ? "+" : "−") + fmt(abs(d)) + " " + a.unit }
+            if a.min > 0, b.min > 0 { let d = a.min - b.min; return d == 0 ? "" : (d > 0 ? "+" : "−") + fmt(abs(d)) + " min" }
+            return ""
+        }
         let a = top(now), b = top(prev)
         var o: [String] = []
         if a.weight > 0, b.weight > 0, a.weight != b.weight {

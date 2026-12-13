@@ -87,10 +87,13 @@ final class LiftStore {
 
     struct Snapshot { var id: UUID; var exercise: String; var date: Date; var isWarmup: Bool; var sets: Int
         var reps: Int?; var weight: Double?; var unitRaw: String; var setNumber: Int?; var workoutID: UUID?
+        var minutes: Double?; var distance: Double?; var distanceUnit: String?
         init(_ e: SetEntry) { id = e.id; exercise = e.exercise; date = e.date; isWarmup = e.isWarmup; sets = e.sets
-            reps = e.reps; weight = e.weight; unitRaw = e.unitRaw; setNumber = e.setNumber; workoutID = e.workout?.id }
+            reps = e.reps; weight = e.weight; unitRaw = e.unitRaw; setNumber = e.setNumber; workoutID = e.workout?.id
+            minutes = e.minutes; distance = e.distance; distanceUnit = e.distanceUnit }
         func apply(_ e: SetEntry) { e.exercise = exercise; e.date = date; e.isWarmup = isWarmup; e.sets = sets
-            e.reps = reps; e.weight = weight; e.unitRaw = unitRaw; e.setNumber = setNumber }
+            e.reps = reps; e.weight = weight; e.unitRaw = unitRaw; e.setNumber = setNumber
+            e.minutes = minutes; e.distance = distance; e.distanceUnit = distanceUnit }
     }
     enum Op { case added(UUID), edited(Snapshot), deleted(Snapshot), light(UUID, Bool) }
 
@@ -154,10 +157,16 @@ final class LiftStore {
             let name: String
             if it.exactName { name = Exercises.exact(spoken, known: knownNames) }
             else if let r = resolve(spoken) { name = r.name } else { continue }
-            if info(name) == nil { context.insert(ExerciseInfo(name: name, group: it.group ?? Exercises.defaultGroup(for: name))) }
+            let isCardio = it.minutes != nil || it.distance != nil
+            if info(name) == nil { context.insert(ExerciseInfo(name: name, group: isCardio ? .cardio : (it.group ?? Exercises.defaultGroup(for: name)))) }
             let e = SetEntry(exercise: name, date: Date.now.addingTimeInterval(Double(i) * 0.001), isWarmup: it.isWarmup ?? false,
                              sets: it.setNumber != nil ? 1 : (it.sets ?? 1), reps: it.reps, weight: it.weight,
                              unit: it.weight == nil ? unit : (it.unit ?? unit), setNumber: it.setNumber)
+            if isCardio {
+                e.isWarmup = false; e.sets = 1; e.reps = nil; e.weight = nil; e.setNumber = nil
+                e.minutes = it.minutes; e.distance = it.distance
+                e.distanceUnit = it.distance == nil ? nil : (it.distanceUnit == "mi" ? "mi" : "km")
+            }
             context.insert(e)
             e.workout = w
             turnOps.append(.added(e.id)); saved.append(e); lastTouched = e.id
@@ -182,7 +191,8 @@ final class LiftStore {
 
     @discardableResult
     func edit(_ id: UUID, weight: Double? = nil, unit u: WeightUnit? = nil, reps: Int? = nil, sets: Int? = nil,
-              isWarmup: Bool? = nil, exercise: String? = nil, exact: Bool = false) -> EditResult? {
+              isWarmup: Bool? = nil, exercise: String? = nil, exact: Bool = false,
+              minutes: Double? = nil, distance: Double? = nil, distanceUnit: String? = nil) -> EditResult? {
         guard let e = entry(id) else { return nil }
         let before = Snapshot(e), beforeText = Self.text(e)
         turnOps.append(.edited(before))
@@ -191,6 +201,8 @@ final class LiftStore {
         if let reps { e.reps = reps > 0 ? reps : nil }
         if let sets { e.sets = max(1, sets); e.setNumber = nil }
         if let isWarmup { e.isWarmup = isWarmup }
+        if let minutes { e.minutes = minutes > 0 ? minutes : nil }
+        if let distance { e.distance = distance > 0 ? distance : nil; if distance > 0 { e.distanceUnit = distanceUnit == "mi" ? "mi" : (distanceUnit == "km" ? "km" : (e.distanceUnit ?? "km")) } }
         if let exercise {
             if exact { e.exercise = Exercises.exact(exercise, known: knownNames) }
             else if let r = resolve(exercise) { e.exercise = r.name }
@@ -243,6 +255,7 @@ final class LiftStore {
     }
 
     static func text(_ e: SetEntry) -> String {
+        if e.isCardio { return Progress.cardioText(Progress.cardio([e]), words: false) }
         let parts: [String?] = [e.isWarmup ? "Warm-up" : nil, e.setNumber.map { "Set \($0)" }, e.setNumber == nil && e.sets > 1 ? "\(e.sets) sets" : nil,
                                 e.reps.map { "\($0) reps" }, e.weight.map { fmt($0) + " " + e.unit.rawValue } ?? "bodyweight"]
         return parts.compactMap { $0 }.joined(separator: " · ")
@@ -313,7 +326,8 @@ final class LiftStore {
                 LoggedItem(exercise: d["exercise"] as? String, isWarmup: (d["type"] as? String) == "warmup", setNumber: int(d["set_number"]),
                            sets: int(d["sets"]), reps: int(d["reps"]), weight: dbl(d["weight"]),
                            unit: (d["unit"] as? String).flatMap(WeightUnit.init(rawValue:)), group: (d["group"] as? String).flatMap(MuscleGroup.init(rawValue:)),
-                           exactName: d["exact_name"] as? Bool ?? false)
+                           exactName: d["exact_name"] as? Bool ?? false, minutes: dbl(d["minutes"]), distance: dbl(d["distance"]),
+                           distanceUnit: d["distance_unit"] as? String)
             }
             return add(items, raw: "")
         case "edit_last":
@@ -321,7 +335,8 @@ final class LiftStore {
             let t = input["type"] as? String
             guard let r = edit(id, weight: dbl(input["weight"]), unit: (input["unit"] as? String).flatMap(WeightUnit.init(rawValue:)),
                                reps: int(input["reps"]), sets: int(input["sets"]), isWarmup: t.map { $0 == "warmup" },
-                               exercise: input["exercise"] as? String) else { return ["ok": false] }
+                               exercise: input["exercise"] as? String, minutes: dbl(input["minutes"]), distance: dbl(input["distance"]),
+                               distanceUnit: input["distance_unit"] as? String) else { return ["ok": false] }
             return ["before": r.before, "after": r.after, "exercise": r.exercise]
         case "delete_last":
             guard let id = latestID(), let t = delete(id) else { return ["ok": false, "reason": "nothing to delete"] as [String: Any] }
@@ -337,6 +352,7 @@ final class LiftStore {
             let exercises: [[String: Any]] = uniqueNames(es).map { ex in
                 let sets: [[String: Any]] = es.filter { $0.exercise == ex }.enumerated().map { pair in
                     let e = pair.element
+                    if e.isCardio { return ["set_index": pair.offset + 1, "type": "cardio", "minutes": e.minutes ?? 0, "distance": e.distance ?? 0, "distance_unit": e.distanceUnit ?? ""] }
                     return ["set_index": pair.offset + 1, "type": e.isWarmup ? "warmup" : "work", "weight": e.weight ?? 0, "reps": e.reps ?? 0, "count": e.setCount]
                 }
                 return ["exercise": ex, "sets": sets]
@@ -348,7 +364,8 @@ final class LiftStore {
             let t = input["type"] as? String
             guard let r = edit(id, weight: dbl(input["weight"]), unit: (input["unit"] as? String).flatMap(WeightUnit.init(rawValue:)),
                                reps: int(input["reps"]), sets: int(input["sets"]), isWarmup: t.map { $0 == "warmup" },
-                               exercise: input["new_exercise"] as? String, exact: input["exact_name"] as? Bool ?? false) else { return ["ok": false] }
+                               exercise: input["new_exercise"] as? String, exact: input["exact_name"] as? Bool ?? false,
+                               minutes: dbl(input["minutes"]), distance: dbl(input["distance"]), distanceUnit: input["distance_unit"] as? String) else { return ["ok": false] }
             return ["before": r.before, "after": r.after, "exercise": r.exercise]
         case "delete_set":
             let found = findSet(input["exercise"] as? String ?? "", index: int(input["set_index"]) ?? 0, which: input["which"] as? String)
