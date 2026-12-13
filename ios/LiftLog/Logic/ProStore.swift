@@ -9,6 +9,8 @@ import StoreKit
 final class ProStore {
     static let freeHistoryDays = 30
     static let freeAITurnsPerDay = 15
+    /// Reverse trial: smart messages are unlimited until this many workouts are finished.
+    static let trialWorkouts = 5
 
     private(set) var purchased = UserDefaults.standard.bool(forKey: "isPro")
     /// TestFlight installs (and Xcode builds) get everything, so testers aren't stopped by the free limits.
@@ -91,7 +93,26 @@ final class ProStore {
 
     private var todayKey: String { "aiTurns-" + Date.now.formatted(.iso8601.year().month().day()) }
     var aiTurnsLeft: Int { isPro ? .max : max(0, Self.freeAITurnsPerDay - UserDefaults.standard.integer(forKey: todayKey)) }
-    func useAITurn() { if !isPro { UserDefaults.standard.set(UserDefaults.standard.integer(forKey: todayKey) + 1, forKey: todayKey) } }
+
+    /// Free users get smart messages when: still in the trial (fewer than 5 finished workouts), turns left today,
+    /// or the allowance ran out during the workout that is still running (never cut off mid-workout).
+    func smartAllowed(finishedWorkouts: Int, activeWorkout: UUID?) -> Bool {
+        if isPro || finishedWorkouts < Self.trialWorkouts || aiTurnsLeft > 0 { return true }
+        guard let activeWorkout else { return false }
+        return UserDefaults.standard.string(forKey: "graceWorkout") == activeWorkout.uuidString
+    }
+    func trialLeft(finishedWorkouts: Int) -> Int { isPro ? 0 : max(0, Self.trialWorkouts - finishedWorkouts) }
+
+    func useAITurn(finishedWorkouts: Int = .max, activeWorkout: UUID? = nil) {
+        guard !isPro, finishedWorkouts >= Self.trialWorkouts else { return }
+        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: todayKey) + 1, forKey: todayKey)
+        // Ran out during this workout: let them finish it, the limit starts with the next one.
+        if aiTurnsLeft == 0, let activeWorkout, UserDefaults.standard.string(forKey: "graceWorkout") == nil
+            || UserDefaults.standard.string(forKey: "graceDay") != todayKey {
+            UserDefaults.standard.set(activeWorkout.uuidString, forKey: "graceWorkout")
+            UserDefaults.standard.set(todayKey, forKey: "graceDay")
+        }
+    }
 
     /// Free users see workouts from the last 30 days.
     func visible(_ date: Date) -> Bool { isPro || date > Date.now.addingTimeInterval(-Double(Self.freeHistoryDays) * 86400) }
