@@ -9,6 +9,12 @@ struct TalkBar: View {
     @State private var typing = false
     @State private var typed = ""
     @State private var showRecent = false
+    @AppStorage("handsFreeMic") private var handsFree = false
+    /// Opened by the green mic: the person speaks with the iPhone keyboard's mic and we send after a pause.
+    @State private var dictating = false
+    @State private var sendAt: Date?
+    @State private var autoSend: Task<Void, Never>?
+    static let pause: Double = 3.0
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -30,27 +36,50 @@ struct TalkBar: View {
                     }
                 }
                 .padding(16).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            } else if dictating {
+                // Keyboard dictation: Apple's most accurate mic. Same pause-and-send as the web version.
+                VStack(alignment: .leading, spacing: 6) {
+                    if typed.isEmpty {
+                        Label("Tap 🎤 on the keyboard and say your set", systemImage: "keyboard").font(.headline).foregroundStyle(.green)
+                        Text("It sends by itself when you stop talking.").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text(typed).font(.title3.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                        if let at = sendAt {
+                            TimelineView(.animation) { ctx in
+                                let left = max(0, at.timeIntervalSince(ctx.date))
+                                ProgressView(value: Self.pause - left, total: Self.pause).tint(.green)
+                            }
+                        }
+                        Text("Keep talking to add more, or tap ↑ to send now").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
             } else if let r = assistant.reply { ReplyCard(reply: r, showRecent: $showRecent) }
             HStack(spacing: 12) {
                 Button {
-                    Task { voice.hints = store.knownNames; await voice.toggle { text in Task { await assistant.send(text) } } }
+                    if dictating { if typed.trimmingCharacters(in: .whitespaces).isEmpty { focused = true } else { sendTyped() } }
+                    else if handsFree || voice.isListening {
+                        Task { voice.hints = store.knownNames; await voice.toggle { text in Task { await assistant.send(text) } } }
+                    } else { dictating = true; typing = true; focused = true }
                 } label: {
+                    let sending = voice.isListening || (dictating && !typed.isEmpty)
                     ZStack {
-                        Circle().fill(voice.isListening ? Color.blue : Color.green)
+                        Circle().fill(sending ? Color.blue : Color.green)
                             .scaleEffect(voice.isListening ? 1 + CGFloat(voice.level) * 0.25 : 1)
                             .animation(.easeOut(duration: 0.1), value: voice.level)
-                        Image(systemName: voice.isListening ? "arrow.up" : "mic.fill").font(.title2.weight(.semibold)).foregroundStyle(.white)
+                        Image(systemName: sending ? "arrow.up" : "mic.fill").font(.title2.weight(.semibold)).foregroundStyle(.white)
                     }
                     .frame(width: 56, height: 56)
                 }
-                .accessibilityLabel(voice.isListening ? "Send" : "Talk")
+                .accessibilityLabel(voice.isListening || (dictating && !typed.isEmpty) ? "Send" : "Talk")
                 .disabled(assistant.busy)
 
                 if typing {
-                    TextField("Log a set or ask", text: $typed)
+                    TextField(dictating ? "Tap 🎤 on the keyboard" : "Log a set or ask", text: $typed)
                         .focused($focused)
                         .submitLabel(.send)
-                        .onSubmit { let t = typed; typed = ""; typing = false; Task { await assistant.send(t) } }
+                        .onSubmit { sendTyped() }
                         .padding(.horizontal, 14).frame(height: 48)
                         .background(Color(.secondarySystemBackground), in: Capsule())
                 } else {
@@ -62,7 +91,9 @@ struct TalkBar: View {
                 }
                 Button {
                     // While listening this throws the recording away; otherwise it switches to typing.
-                    if voice.isListening { voice.stop(send: false) } else { typing.toggle(); focused = typing }
+                    if voice.isListening { voice.stop(send: false) }
+                    else if typing { closeTyping() }
+                    else { typing = true; focused = true }
                 } label: {
                     Image(systemName: typing || voice.isListening ? "xmark" : "keyboard").font(.title3).foregroundStyle(.secondary).frame(width: 44, height: 44)
                 }
@@ -76,10 +107,33 @@ struct TalkBar: View {
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6)
         .background(.bar)
         .sheet(isPresented: $showRecent) { RecentView() }
+        .onChange(of: typed) { _, t in
+            // Dictation fills the box in bursts; send once it has been quiet for 3 seconds.
+            autoSend?.cancel(); sendAt = nil
+            guard dictating, !t.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+            sendAt = Date.now.addingTimeInterval(Self.pause)
+            autoSend = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(Self.pause))
+                guard !Task.isCancelled else { return }
+                sendTyped()
+            }
+        }
         .onChange(of: assistant.draft) { _, d in
             guard let d else { return }
             typed = d; typing = true; focused = true; assistant.draft = nil
         }
+    }
+
+    private func sendTyped() {
+        autoSend?.cancel(); autoSend = nil; sendAt = nil
+        let t = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        typed = ""; typing = false; dictating = false; focused = false
+        if !t.isEmpty { Task { await assistant.send(t) } }
+    }
+
+    private func closeTyping() {
+        autoSend?.cancel(); autoSend = nil; sendAt = nil
+        typed = ""; typing = false; dictating = false; focused = false
     }
 
     private var prompt: String {

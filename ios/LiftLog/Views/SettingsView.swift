@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -8,6 +9,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("heightIn") private var heightIn = 0
     @AppStorage("bodyWeight") private var bodyWeight = 0.0
+    @AppStorage("handsFreeMic") private var handsFree = false
+    @AppStorage("speakReplies") private var speak = Speaker.Mode.headphones.rawValue
     @State private var cloudNote: String?
     @State private var showImport = false
     @State private var confirmErase = false
@@ -36,6 +39,20 @@ struct SettingsView: View {
                 Section {
                     Picker("How to progress", selection: $store.defaultStyle) { ForEach(ProgressionStyle.allCases) { Text($0.label).tag($0) } }
                 } footer: { Text("You can also set this per lift, or just say “for curls I only want to add reps”.") }
+                Section {
+                    Toggle("Hands-free mic", isOn: $handsFree)
+                    Picker("Speak replies", selection: $speak) { ForEach(Speaker.Mode.allCases) { Text($0.label).tag($0.rawValue) } }
+                } header: { Text("Voice") } footer: {
+                    Text((handsFree ? "One tap: the app listens by itself. Less accurate than the iPhone keyboard's mic."
+                                    : "The green mic opens the iPhone keyboard so you can use its mic, the most accurate. Turn on for one-tap listening.")
+                         + " Lift Log can read its answers out loud so you don't need to look at your phone.")
+                }
+                Section {
+                    Text("Say “Hey Siri, log a set in Lift Log”, then tell it your set. It's logged and Siri answers out loud, even with your phone in your pocket.")
+                    ShortcutsLink()
+                    Text("No-hands option: Settings → Accessibility → Touch → Back Tap → Double Tap → Log a set. Then tap the back of your iPhone twice and talk.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } header: { Text("Siri and Back Tap") }
                 Section("Lift Log Pro") {
                     if ProStore.isTestBuild && !pro.purchased { Label("Test build: Pro features are on", systemImage: "hammer.fill").foregroundStyle(.green) }
                     else if pro.isPro { Label("Pro unlocked. Thank you!", systemImage: "checkmark.seal.fill").foregroundStyle(.green) }
