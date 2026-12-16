@@ -8,7 +8,7 @@ import Security
 @MainActor
 @Observable
 final class Assistant {
-    struct Reply: Identifiable { let id = UUID(); var heard: String; var text: String; var ops: [LiftStore.Op]; var thinking = false; var upsell = false }
+    struct Reply: Identifiable { let id = UUID(); var heard: String; var text: String; var ops: [LiftStore.Op]; var thinking = false; var upsell = false; var win = "" }
     struct Exchange: Codable { var q: String; var a: String; var t: Date }
 
     private let store: LiftStore
@@ -66,10 +66,16 @@ final class Assistant {
             }
         }
         let ops = store.endTurn()
+        // Celebrate beating last time, worked out on the phone so it never depends on the model's wording.
+        let added = ops.compactMap { op -> UUID? in if case .added(let id) = op { return id } else { return nil } }
+        let win = store.wins(added).joined(separator: "\n")
+        if ["Saved.", "Saved", "Done.", "Done"].contains(answer), let last = added.last.flatMap({ store.entry($0) }) {
+            answer = "✓ \(last.exercise): \(LiftStore.setText(last))."
+        }
         recent.append(Exchange(q: text, a: answer, t: .now))
         recent = Array(recent.suffix(20))
         if let d = try? JSONEncoder().encode(recent) { UserDefaults.standard.set(d, forKey: "recent") }
-        reply = Reply(heard: text, text: answer, ops: ops, upsell: upsell)
+        reply = Reply(heard: text, text: answer, ops: ops, upsell: upsell, win: win)
         busy = false
     }
 
