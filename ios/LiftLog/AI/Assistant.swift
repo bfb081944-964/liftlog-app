@@ -40,7 +40,7 @@ final class Assistant {
 
     func show(_ text: String, ops: [LiftStore.Op] = [], heard: String = "") { reply = Reply(heard: heard, text: text, ops: ops) }
 
-    func send(_ raw: String) async {
+    func send(_ raw: String, speak force: Bool = false, quiet: Bool = false) async {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !busy else { return }
         busy = true
@@ -76,6 +76,7 @@ final class Assistant {
         recent = Array(recent.suffix(20))
         if let d = try? JSONEncoder().encode(recent) { UserDefaults.standard.set(d, forKey: "recent") }
         reply = Reply(heard: text, text: answer, ops: ops, upsell: upsell, win: win)
+        if !quiet { Speaker.shared.say(win.isEmpty ? answer : answer + "\n" + win, force: force) }
         busy = false
     }
 
