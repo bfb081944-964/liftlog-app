@@ -78,6 +78,18 @@ enum Progress {
     }
 
     /// "2 warm-up sets at 45 lb, then 3 work sets of 12 at 125 lb" (words) or "3 × 12 @ 125 lb + 2 warm-ups".
+    /// What to beat from last time: "150 × 6 lb", or for cardio "10 km in 50 min".
+    static func beatText(_ es: [SetLike]) -> String {
+        if isCardio(es) {
+            let t = cardio(es)
+            return [t.dist > 0 ? fmt(t.dist) + " " + t.unit : nil, t.min > 0 ? (t.dist > 0 ? "in " : "") + fmt(t.min) + " min" : nil]
+                .compactMap { $0 }.joined(separator: " ")
+        }
+        let t = top(es)
+        if t.weight > 0 { return fmt(t.weight) + " × " + (t.maxReps.map { "\($0)" } ?? "?") + " " + t.unit.rawValue }
+        return t.maxReps.map { "\($0) reps" } ?? ""
+    }
+
     static func summary(_ es: [SetLike], words: Bool = false) -> String {
         if isCardio(es) { return cardioText(cardio(es), words: words) }
         let W = es.filter { $0.isWarmup }, K = es.filter { !$0.isWarmup }

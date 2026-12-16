@@ -77,6 +77,28 @@ final class LiftStore {
 
     struct Target { var any: Session?; var regular: Session?; var text: String }
 
+    /// For change messages: "warm-up 130 × 10 lb".
+    static func short(_ e: SetEntry) -> String { (e.isWarmup ? "warm-up " : "") + setText(e) }
+
+    /// One set, short: "155 × 6 lb", "12 reps", "50 min · 10 km".
+    static func setText(_ e: SetEntry) -> String {
+        if e.isCardio { return Progress.compact([e]) }
+        let base = e.weight.map { fmt($0) + " × " + (e.reps.map { "\($0)" } ?? "?") + " " + e.unit.rawValue } ?? (e.reps.map { "\($0) reps" } ?? text(e))
+        return base + (e.setNumber == nil && e.sets > 1 ? " (\(e.sets) sets)" : "")
+    }
+
+    /// New work sets that beat last time's best: "▲ Bench press 155 × 6 lb: +5 lb vs last time. You beat it 💪".
+    func wins(_ ids: [UUID]) -> [String] {
+        var seen: Set<String> = [], out: [String] = []
+        for id in ids {
+            guard let e = entry(id), !e.isWarmup, !seen.contains(e.exercise),
+                  let p = lastSession(e.exercise, skip: e.workout, regularOnly: true) else { continue }
+            let c = Progress.compare([e], p.entries)
+            if c.hasPrefix("+") { seen.insert(e.exercise); out.append("▲ \(e.exercise) \(Self.setText(e)): \(c) vs last time. You beat it 💪") }
+        }
+        return out
+    }
+
     func target(_ ex: String, skip: Workout?) -> Target {
         let reg = lastSession(ex, skip: skip, regularOnly: true)
         return Target(any: lastSession(ex, skip: skip), regular: reg,
@@ -194,7 +216,7 @@ final class LiftStore {
               isWarmup: Bool? = nil, exercise: String? = nil, exact: Bool = false,
               minutes: Double? = nil, distance: Double? = nil, distanceUnit: String? = nil) -> EditResult? {
         guard let e = entry(id) else { return nil }
-        let before = Snapshot(e), beforeText = Self.text(e)
+        let before = Snapshot(e), beforeText = Self.short(e)
         turnOps.append(.edited(before))
         if let weight { e.weight = weight > 0 ? weight : nil }
         if let u { e.unit = u }
@@ -210,7 +232,7 @@ final class LiftStore {
         }
         lastTouched = id
         save()
-        return EditResult(before: beforeText, after: Self.text(e), exercise: e.exercise)
+        return EditResult(before: beforeText, after: Self.short(e), exercise: e.exercise)
     }
 
     @discardableResult
