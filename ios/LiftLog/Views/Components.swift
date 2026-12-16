@@ -34,7 +34,7 @@ struct SetChip: View {
             if entry.isCardio {
                 Text(Progress.compact([entry])).font(.title3.weight(.semibold)).monospacedDigit()
             } else {
-            if entry.isWarmup { Text("W").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+            if entry.isWarmup { Text("warm-up").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
             Text((entry.weight.map(fmt) ?? "BW") + (entry.reps.map { "×\($0)" } ?? ""))
                 .font(entry.isWarmup ? .body : .title2.weight(.semibold))
                 .foregroundStyle(entry.isWarmup ? .secondary : .primary)
@@ -58,7 +58,6 @@ struct TargetLines: View {
 
     var body: some View {
         let t = store.target(exercise, skip: workout)
-        let up = (t.regular != nil && !today.isEmpty) ? Progress.compare(today, t.regular!.entries) : ""
         VStack(alignment: .leading, spacing: 2) {
             if let a = t.any {
                 Text("Last\(a.isLight ? " (light day)" : ""), \(store.day(a.date)): \(Progress.summary(a.entries))").foregroundStyle(.secondary)
@@ -68,15 +67,32 @@ struct TargetLines: View {
             } else {
                 Text("First time logging this.").foregroundStyle(.secondary)
             }
-            if workout?.isLight == true {
-                Text("Light day: targets stay the same.").foregroundStyle(.secondary)
-            } else if up.hasPrefix("+") {
-                (Text("▲ \(up)").bold().foregroundColor(.green) + Text(" vs last time"))
-            } else if !t.text.isEmpty {
-                (Text("Target ").bold().foregroundColor(.green) + Text(t.text))
-            }
         }
         .font(.subheadline)
+    }
+}
+
+/// Above the sets: what to beat from last time, or a cheer once it's beaten.
+struct BeatLine: View {
+    @Environment(LiftStore.self) private var store
+    let exercise: String
+    let today: [SetEntry]
+    let workout: Workout?
+
+    var body: some View {
+        let t = store.target(exercise, skip: workout)
+        let work = today.filter { !$0.isWarmup }
+        let up = (t.regular != nil && !work.isEmpty) ? Progress.compare(work, t.regular!.entries) : ""
+        if workout?.isLight == true {
+            Text("Light day: targets stay the same.").font(.subheadline).foregroundStyle(.secondary)
+        } else if up.hasPrefix("+") {
+            Text("▲ \(up) vs last time. You beat it 💪").font(.body.weight(.bold)).foregroundStyle(.green)
+        } else if let r = t.regular {
+            VStack(alignment: .leading, spacing: 2) {
+                (Text("To beat: ").bold().foregroundColor(.green) + Text(Progress.beatText(r.entries)))
+                if !t.text.isEmpty { Text(t.text).font(.caption).foregroundStyle(.secondary) }
+            }
+        }
     }
 }
 

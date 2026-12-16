@@ -116,8 +116,14 @@ struct SummaryView: View {
             let c = Progress.compare(es.filter { $0.exercise == ex }, p.entries)
             return c.hasPrefix("+") ? (ex, c) : nil
         }
+        let comparable = names.filter { store.lastSession($0, skip: workout, regularOnly: true) != nil }.count
+        let head = workout.isLight ? "Light day logged. Targets stay the same."
+            : comparable == 0 ? "First time logging these. Next time, beat them."
+            : ups.isEmpty ? "Same as last time. Next time, beat the targets."
+            : "You beat last time on \(ups.count) of \(comparable) exercise\(comparable == 1 ? "" : "s") 💪"
         NavigationStack {
             List {
+                Section { Text(head).font(.title2.weight(.bold)).listRowBackground(Color.clear) }
                 Section {
                     HStack {
                         stat("Time", "\(max(1, Int((workout.end ?? .now).timeIntervalSince(workout.start) / 60))) min")

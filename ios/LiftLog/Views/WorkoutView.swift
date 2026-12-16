@@ -90,13 +90,15 @@ struct WorkoutView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("\(ex), close")
                         Button { store.focus = focused ? nil : ex } label: {
-                            Text(focused ? "Talking about this" : "Edit by voice")
+                            Label(focused ? "Say the fix now" : "Fix by voice", systemImage: "mic.fill")
                                 .font(.caption.weight(focused ? .semibold : .regular)).foregroundStyle(focused ? Color.green : Color.secondary)
                         }
                         .buttonStyle(.plain)
                         .accessibilityHint("Then tap the mic and say the change")
                     }
+                    BeatLine(exercise: ex, today: today, workout: w)
                     FlowLayout { ForEach(today) { e in Button { editing = e } label: { SetChip(entry: e) }.buttonStyle(.plain) } }
+                    if !today.isEmpty { Text("Tap a set to change it").font(.caption).foregroundStyle(.secondary) }
                     TargetLines(exercise: ex, today: today, workout: w)
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)

@@ -102,6 +102,9 @@ struct ReplyCard: View {
             if !reply.heard.isEmpty { Text("“\(reply.heard)”").font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
             if reply.thinking { ProgressView().frame(maxWidth: .infinity, alignment: .leading) }
             else { Text(reply.text).font(.body).fixedSize(horizontal: false, vertical: true) }
+            if !reply.win.isEmpty {
+                Text(reply.win).font(.body.weight(.bold)).foregroundStyle(.green).fixedSize(horizontal: false, vertical: true)
+            }
             if reply.upsell {
                 Text("You've used today's \(ProStore.freeAITurnsPerDay) free smart messages, so I used simple mode. Pro makes it unlimited.")
                     .font(.footnote).foregroundStyle(.secondary)
