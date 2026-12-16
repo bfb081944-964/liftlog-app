@@ -2,11 +2,16 @@ import CloudKit
 import SwiftData
 import SwiftUI
 
-@main
-struct LiftLogApp: App {
+/// One set of data and helpers shared by the app and by Siri (which may run without the app on screen).
+@MainActor
+final class AppModel {
+    static let shared = AppModel()
     let container: ModelContainer
+    let store: LiftStore
+    let pro: ProStore
+    let assistant: Assistant
 
-    init() {
+    private init() {
         let schema = Schema([Workout.self, SetEntry.self, ExerciseInfo.self])
         // Syncs through the person's private iCloud database when available;
         // without iCloud (or when it is full) everything still saves on the phone.
@@ -16,13 +21,19 @@ struct LiftLogApp: App {
         } else {
             container = try! ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, cloudKitDatabase: .none))
         }
+        store = LiftStore(context: container.mainContext)
+        pro = ProStore()
+        assistant = Assistant(store: store, pro: pro)
     }
+}
 
+@main
+struct LiftLogApp: App {
     var body: some Scene {
         WindowGroup {
-            RootView(container: container)
+            RootView()
         }
-        .modelContainer(container)
+        .modelContainer(AppModel.shared.container)
     }
 }
 
@@ -34,12 +45,11 @@ struct RootView: View {
     @State private var pro: ProStore
     @Environment(\.scenePhase) private var phase
 
-    init(container: ModelContainer) {
-        let s = LiftStore(context: container.mainContext)
-        let p = ProStore()
-        _store = State(initialValue: s)
-        _pro = State(initialValue: p)
-        _assistant = State(initialValue: Assistant(store: s, pro: p))
+    init() {
+        let m = AppModel.shared
+        _store = State(initialValue: m.store)
+        _pro = State(initialValue: m.pro)
+        _assistant = State(initialValue: m.assistant)
     }
 
     var body: some View {
@@ -54,6 +64,7 @@ struct RootView: View {
                 SummaryView(workout: w).environment(store)
             }
             .onChange(of: phase) { _, p in if p == .active { store.checkAutoFinish() } }
+
             .onAppear { store.checkAutoFinish() }
     }
 }
