@@ -24,6 +24,13 @@ final class VoiceInput {
     private var task: SFSpeechRecognitionTask?
     private var silence: Task<Void, Never>?
     private var onDone: ((String) -> Void)?
+    /// iOS 26+ engine (ModernDictation) while it is in use; nil when the older engine is running.
+    private var modern: AnyObject?
+
+    init() {
+        // Fetch the newer speech model in the background so it's ready by the first set.
+        if #available(iOS 26.0, *) { ModernDictation.installInBackground() }
+    }
 
     var isListening: Bool { state == .listening }
     /// Exercise names the person has logged; given to the recognizer as hints.
@@ -40,8 +47,14 @@ final class VoiceInput {
         transcript = ""
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
+            // No .allowBluetooth: that puts AirPods into phone-call mode, which stops music and records through the
+            // low-quality call mic. Instead record with the iPhone's own mic, keep music playing (just quieter)
+            // through Bluetooth headphones, and bring the volume back when listening stops.
+            try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker, .allowBluetoothA2DP])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
+
+            // Prefer Apple's newer dictation engine (iOS 26+), the same family as keyboard dictation.
+            if #available(iOS 26.0, *), try await startModern() { return }
 
             let req = SFSpeechAudioBufferRecognitionRequest()
             req.shouldReportPartialResults = true
@@ -89,9 +102,36 @@ final class VoiceInput {
         }
     }
 
+    @available(iOS 26.0, *)
+    private func startModern() async throws -> Bool {
+        let m = ModernDictation()
+        guard await m.start(onText: { [weak self] text in self?.heard(text) }), let fmt = m.format else { return false }
+        let input = engine.inputNode
+        let inFmt = input.outputFormat(forBus: 0)
+        guard inFmt.sampleRate > 0, inFmt.channelCount > 0, let conv = AVAudioConverter(from: inFmt, to: fmt) else { m.finish(); return false }
+        modern = m
+        input.removeTap(onBus: 0)
+        input.installTap(onBus: 0, bufferSize: 1024, format: inFmt,
+                         block: Self.makeModernTap(conv, fmt, m) { [weak self] rms in Task { @MainActor in self?.level = min(1, rms * 12) } })
+        engine.prepare()
+        do { try engine.start() } catch { input.removeTap(onBus: 0); m.finish(); modern = nil; return false }
+        state = .listening
+        armSilence(seconds: 8, countdown: false)   // nothing said at all: give up after 8 s
+        return true
+    }
+
+    /// New words from the iOS 26 engine.
+    private func heard(_ text: String) {
+        guard isListening, !text.isEmpty else { return }
+        transcript = text
+        armSilence(seconds: Self.pause, countdown: true)
+    }
+
     func stop(send: Bool) {
         guard isListening || engine.isRunning else { return }
         silence?.cancel()
+        if #available(iOS 26.0, *), let m = modern as? ModernDictation { m.finish() }
+        modern = nil
         sendAt = nil
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
@@ -128,6 +168,33 @@ final class VoiceInput {
     nonisolated private static func speechAuthorized() async -> Bool {
         await withCheckedContinuation { c in
             SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0 == .authorized) }
+        }
+    }
+
+    nonisolated private static func rms(_ buffer: AVAudioPCMBuffer) -> Float {
+        let n = Int(buffer.frameLength)
+        guard n > 0, let ch = buffer.floatChannelData?[0] else { return 0 }
+        var sum: Float = 0
+        for i in 0..<n { sum += ch[i] * ch[i] }
+        return (sum / Float(n)).squareRoot()
+    }
+
+    /// iOS 26 engine: convert the mic audio to the format the model wants, then feed it.
+    @available(iOS 26.0, *)
+    nonisolated private static func makeModernTap(_ conv: AVAudioConverter, _ fmt: AVAudioFormat, _ m: ModernDictation,
+                                                  level: @escaping @Sendable (Float) -> Void) -> AVAudioNodeTapBlock {
+        return { buffer, _ in
+            level(rms(buffer))
+            let ratio = fmt.sampleRate / buffer.format.sampleRate
+            let cap = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 1024
+            guard let out = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: cap) else { return }
+            var fed = false
+            var err: NSError?
+            conv.convert(to: out, error: &err) { _, status in
+                if fed { status.pointee = .noDataNow; return nil }
+                fed = true; status.pointee = .haveData; return buffer
+            }
+            if err == nil, out.frameLength > 0 { m.feed(out) }
         }
     }
 

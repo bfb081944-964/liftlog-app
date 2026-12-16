@@ -1,0 +1,78 @@
+import AVFoundation
+import Foundation
+import Speech
+
+/// iOS 26+: Apple's newer dictation engine (DictationTranscriber, the same family as keyboard dictation).
+/// VoiceInput uses it when it's ready on this phone and falls back to SFSpeechRecognizer otherwise.
+@available(iOS 26.0, *)
+final class ModernDictation {
+    private var analyzer: SpeechAnalyzer?
+    private var input: AsyncStream<AnalyzerInput>.Continuation?
+    private var resultsTask: Task<Void, Never>?
+    private(set) var format: AVAudioFormat?
+
+    private static func locale() async -> Locale? {
+        let supported = await DictationTranscriber.supportedLocales
+        let want = Locale.current
+        return supported.first { $0.identifier(.bcp47) == want.identifier(.bcp47) }
+            ?? supported.first { $0.language.languageCode == want.language.languageCode && $0.region == want.region }
+            ?? supported.first { $0.language.languageCode == want.language.languageCode }
+    }
+
+    private static func makeTranscriber(_ locale: Locale) -> DictationTranscriber {
+        let preset = DictationTranscriber.Preset.progressiveLongDictation
+        return DictationTranscriber(locale: locale, contentHints: preset.contentHints,
+                                    transcriptionOptions: preset.transcriptionOptions,
+                                    reportingOptions: preset.reportingOptions,
+                                    attributeOptions: preset.attributeOptions)
+    }
+
+    /// Downloads the speech model in the background (once), so the first tap of the mic isn't slow.
+    static func installInBackground() {
+        Task.detached(priority: .utility) {
+            guard let loc = await locale() else { return }
+            let tr = makeTranscriber(loc)
+            if let req = try? await AssetInventory.assetInstallationRequest(supporting: [tr]) {
+                try? await req.downloadAndInstall()
+            }
+        }
+    }
+
+    /// Starts the engine. Returns false when it isn't ready on this phone yet; the caller then uses the old engine.
+    func start(onText: @escaping @MainActor (String) -> Void) async -> Bool {
+        guard let loc = await Self.locale() else { return false }
+        let tr = Self.makeTranscriber(loc)
+        // Only use it once the model is on the phone; never make someone wait for a download mid-set.
+        guard await AssetInventory.status(forModules: [tr]) == .installed else { Self.installInBackground(); return false }
+        guard let fmt = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [tr]) else { return false }
+        let an = SpeechAnalyzer(modules: [tr])
+        let (stream, cont) = AsyncStream<AnalyzerInput>.makeStream()
+        do { try await an.start(inputSequence: stream) } catch { cont.finish(); return false }
+        analyzer = an; input = cont; format = fmt
+        resultsTask = Task {
+            // Finalized text stays; the latest preliminary text replaces the previous one.
+            var finalized = ""
+            func join(_ a: String, _ b: String) -> String {
+                let b = b.trimmingCharacters(in: .whitespaces)
+                return a.isEmpty ? b : (b.isEmpty ? a : a + " " + b)
+            }
+            do {
+                for try await r in tr.results {
+                    let t = String(r.text.characters)
+                    if r.isFinal { finalized = join(finalized, t); await onText(finalized) }
+                    else { await onText(join(finalized, t)) }
+                }
+            } catch {}
+        }
+        return true
+    }
+
+    /// Called from the audio thread with buffers already in `format`.
+    func feed(_ buffer: AVAudioPCMBuffer) { input?.yield(AnalyzerInput(buffer: buffer)) }
+
+    func finish() {
+        input?.finish(); input = nil
+        let an = analyzer; analyzer = nil
+        Task { try? await an?.finalizeAndFinishThroughEndOfInput() }
+    }
+}
