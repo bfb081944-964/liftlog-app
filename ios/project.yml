@@ -24,16 +24,16 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        INFOPLIST_KEY_CFBundleDisplayName: Lift Log
+        INFOPLIST_KEY_CFBundleDisplayName: GymTalk
     info:
       path: LiftLog/Info.plist
       properties:
-        CFBundleDisplayName: Lift Log
+        CFBundleDisplayName: GymTalk
         LLApiBaseURL: "${API_BASE_URL}"
         LLPrivacyURL: "${PRIVACY_URL}"
         LLTesterPro: "${TESTER_PRO}"
-        NSMicrophoneUsageDescription: Lift Log listens when you tap the mic so you can log sets by voice.
-        NSSpeechRecognitionUsageDescription: Lift Log turns what you say into sets, reps and weights. Apple may process speech on its servers when on-device recognition isn't available.
+        NSMicrophoneUsageDescription: GymTalk listens when you tap the mic so you can log sets by voice.
+        NSSpeechRecognitionUsageDescription: GymTalk turns what you say into sets, reps and weights. Apple may process speech on its servers when on-device recognition isn't available.
         UIBackgroundModes: [remote-notification]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
