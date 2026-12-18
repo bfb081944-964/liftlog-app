@@ -10,7 +10,7 @@ struct SettingsView: View {
     @State private var showPaywall = false   // shown from inside this sheet (a sheet can't open another from the root)
     @AppStorage("heightIn") private var heightIn = 0
     @AppStorage("bodyWeight") private var bodyWeight = 0.0
-    @AppStorage("handsFreeMic") private var handsFree = false
+    @AppStorage("handsFreeMic") private var handsFree = true
     @AppStorage("aiConsent") private var aiConsent = ""
     @AppStorage("speakReplies") private var speak = Speaker.Mode.headphones.rawValue
     @State private var cloudNote: String?

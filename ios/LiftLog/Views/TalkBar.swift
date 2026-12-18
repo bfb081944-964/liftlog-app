@@ -9,7 +9,7 @@ struct TalkBar: View {
     @State private var typing = false
     @State private var typed = ""
     @State private var showRecent = false
-    @AppStorage("handsFreeMic") private var handsFree = false
+    @AppStorage("handsFreeMic") private var handsFree = true
     /// Opened by the green mic: the person speaks with the iPhone keyboard's mic and we send after a pause.
     @State private var dictating = false
     @State private var sendAt: Date?
