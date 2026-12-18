@@ -8,7 +8,7 @@ import Security
 @MainActor
 @Observable
 final class Assistant {
-    struct Reply: Identifiable { let id = UUID(); var heard: String; var text: String; var ops: [LiftStore.Op]; var thinking = false; var upsell = false; var win = "" }
+    struct Reply: Identifiable { let id = UUID(); var heard: String; var text: String; var ops: [LiftStore.Op]; var thinking = false; var upsell = ""; var win = "" }
     struct Exchange: Codable { var q: String; var a: String; var t: Date }
 
     private let store: LiftStore
@@ -18,10 +18,25 @@ final class Assistant {
     private(set) var recent: [Exchange] = []
     /// Text to put in the typing box for the person to edit and send (from a tapped example).
     var draft: String?
+    /// Goes up each time sets are saved, for a tap you can feel (TalkBar).
+    private(set) var savedCount = 0
+    /// True while the one-time "Smart voice uses AI" question is showing (App Store guideline 5.1.2(i)).
+    var askConsent = false
+    private var pendingText: String?
+    /// "" = not asked yet, "yes", "no".
+    static var consent: String { UserDefaults.standard.string(forKey: "aiConsent") ?? "" }
 
-    static let baseURL: URL = {
+    func answerConsent(_ yes: Bool) {
+        UserDefaults.standard.set(yes ? "yes" : "no", forKey: "aiConsent")
+        askConsent = false
+        if let t = pendingText { pendingText = nil; Task { await send(t) } }
+    }
+
+    /// The Lift Log server. Only https; if the build has none, smart features stay off (simple mode) rather than sending anywhere else.
+    static let baseURL: URL? = {
         let s = Bundle.main.object(forInfoDictionaryKey: "LLApiBaseURL") as? String ?? ""
-        return URL(string: s.isEmpty ? "https://api.example.com" : s)!
+        guard s.hasPrefix("https://"), let u = URL(string: s) else { return nil }
+        return u
     }()
 
     init(store: LiftStore, pro: ProStore) {
@@ -31,6 +46,9 @@ final class Assistant {
     }
 
     func dismiss() { if !busy { reply = nil } }
+    func clearRecent() { recent = []; reply = nil }
+    /// Clears this reply only if it is still the one showing.
+    func dismiss(_ id: UUID) { if !busy, reply?.id == id { reply = nil } }
 
     func undoReply() {
         guard let r = reply, !r.ops.isEmpty else { return }
@@ -43,18 +61,35 @@ final class Assistant {
     func send(_ raw: String, speak force: Bool = false, quiet: Bool = false) async {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !busy else { return }
+        // Ask once before anything is sent to the AI. Siri (quiet) can't show the question, so it uses simple mode until then.
         busy = true
         reply = Reply(heard: text, text: "", ops: [], thinking: true)
         store.beginTurn()
         var answer: String
-        var upsell = false
-        if !pro.smartAllowed(finishedWorkouts: store.finishedWorkouts.count, activeWorkout: store.active?.id) {
+        var upsell = ""
+        let finished = store.finishedWorkouts.count
+        let coach = LiftStore.isQuestion(text)
+        if let quick = store.fastLog(text) {
+            // Plain, clear sets are logged on the phone: instant, offline, no AI cost.
+            answer = quick
+        } else if Self.consent.isEmpty, !quiet {
+            // Ask once before anything is sent to the AI. Siri (quiet) can't show the question, so it uses simple mode until then.
+            _ = store.endTurn(); reply = nil; busy = false
+            pendingText = text; askConsent = true
+            return
+        } else if Self.consent != "yes" {
             answer = store.offlineReply(text)
-            upsell = true
+        } else if coach && !pro.coachAllowed(finishedWorkouts: finished) {
+            // Free plan: questions get the simple on-phone answer (last time, targets); Pro answers anything.
+            answer = store.offlineReply(text)
+            upsell = "That's the simple answer. Lift Log Pro answers any question about your training and coaches your next workout."
+        } else if !coach && !pro.logAllowed(finishedWorkouts: finished, activeWorkout: store.active?.id) {
+            answer = store.offlineReply(text)
+            upsell = "You've used today's free smart logging, so I used simple mode. Pro makes it unlimited."
         } else {
             do {
-                answer = try await converse(text)
-                pro.useAITurn(finishedWorkouts: store.finishedWorkouts.count, activeWorkout: store.active?.id)
+                answer = try await converse(text, mode: coach ? "coach" : "log")
+                if !coach { pro.useAITurn(finishedWorkouts: finished, activeWorkout: store.active?.id) }
             } catch AIError.limit {
                 answer = store.turnHasChanges ? "Saved." : store.offlineReply(text) + " (Daily AI limit reached, so I used simple mode.)"
             } catch AIError.network {
@@ -62,20 +97,32 @@ final class Assistant {
             } catch let e as URLError where ([.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost, .cannotConnectToHost, .dataNotAllowed] as [URLError.Code]).contains(e.code) {
                 answer = store.turnHasChanges ? "Saved." : store.offlineReply(text)
             } catch {
-                answer = store.turnHasChanges ? "Saved." : "Something went wrong on our server. Nothing was saved, please try again."
+                answer = store.turnHasChanges ? "Saved." : store.offlineReply(text) + " (Our server is busy, so I used simple mode.)"
             }
         }
         let ops = store.endTurn()
         // Celebrate beating last time, worked out on the phone so it never depends on the model's wording.
         let added = ops.compactMap { op -> UUID? in if case .added(let id) = op { return id } else { return nil } }
-        let win = store.wins(added).joined(separator: "\n")
-        if ["Saved.", "Saved", "Done.", "Done"].contains(answer), let last = added.last.flatMap({ store.entry($0) }) {
-            answer = "✓ \(last.exercise): \(LiftStore.setText(last))."
+        let won = store.wins(added)
+        if ["Saved.", "Saved", "Done.", "Done"].contains(answer) {
+            // One short line per exercise just logged: "✓ Bench press: 155 × 6 lb."
+            var lines: [String] = [], seen: [String] = []
+            for e in added.reversed().compactMap({ store.entry($0) }) where !seen.contains(e.exercise) {
+                seen.append(e.exercise); lines.insert("✓ \(e.exercise): " + (e.isWarmup ? "warm-up " : "") + LiftStore.setText(e) + ".", at: 0)
+            }
+            if !lines.isEmpty { answer = lines.joined(separator: "\n") }
         }
+        // The win line already says "+5 lb vs last time", so don't say it twice.
+        if !won.isEmpty {
+            answer = answer.replacingOccurrences(of: #" ?[+−][^\n]*?vs last (time|regular)[^.\n]*\."#, with: "", options: .regularExpression)
+        }
+        let single = won.count == 1 && answer.contains(won[0].exercise)
+        let win = won.map { "▲ " + (single ? "" : "\($0.exercise) ") + "\($0.change) vs last time. You beat it 💪" }.joined(separator: "\n")
         recent.append(Exchange(q: text, a: answer, t: .now))
         recent = Array(recent.suffix(20))
         if let d = try? JSONEncoder().encode(recent) { UserDefaults.standard.set(d, forKey: "recent") }
         reply = Reply(heard: text, text: answer, ops: ops, upsell: upsell, win: win)
+        if !added.isEmpty { savedCount += 1 }
         if !quiet { Speaker.shared.say(win.isEmpty ? answer : answer + "\n" + win, force: force) }
         busy = false
     }
@@ -84,14 +131,14 @@ final class Assistant {
 
     enum AIError: Error { case network, limit, server }
 
-    private func converse(_ text: String) async throws -> String {
+    private func converse(_ text: String, mode: String) async throws -> String {
         var messages: [[String: Any]] = []
         // Only the last exchange, and only if it was in the last 15 minutes: enough for "make that 3 sets",
         // without old (possibly wrong) replies confusing the next answer.
         for e in recent.suffix(4) where Date.now.timeIntervalSince(e.t) < 15 * 60 { messages.append(["role": "user", "content": e.q]); messages.append(["role": "assistant", "content": e.a]) }
         messages.append(["role": "user", "content": text])
         for _ in 0..<6 {
-            let res = try await post("/v1/chat", ["messages": messages, "context": store.aiContext()])
+            let res = try await post("/v1/chat", ["messages": messages, "context": store.aiContext(), "mode": mode])
             let content = res["content"] as? [[String: Any]] ?? []
             let uses = content.filter { $0["type"] as? String == "tool_use" }
             if (res["stop_reason"] as? String) != "tool_use" || uses.isEmpty {
@@ -101,10 +148,19 @@ final class Assistant {
             // Echo exactly what the server sent (it already drops what the current model does not need back).
             messages.append(["role": "assistant", "content": content])
             var results: [[String: Any]] = []
+            var needsModel = false
             for u in uses {
-                let out = store.runTool(u["name"] as? String ?? "", u["input"] as? [String: Any] ?? [:])
+                let name = u["name"] as? String ?? ""
+                let out = store.runTool(name, u["input"] as? [String: Any] ?? [:])
                 let json = (try? JSONSerialization.data(withJSONObject: out)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+                if name != "log_sets" || json.contains("not_saved") { needsModel = true }
                 results.append(["type": "tool_result", "tool_use_id": u["id"] as? String ?? "", "content": String(json.prefix(3500))])
+            }
+            // Just logging sets: the app writes "✓ Bench press: 155 × 6 lb." itself, so skip a second AI call (faster, half the cost).
+            if !needsModel {
+                let said = content.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined(separator: " ")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                return said.contains("?") ? said : "Saved."
             }
             messages.append(["role": "user", "content": results])
         }
@@ -137,7 +193,8 @@ final class Assistant {
     struct HTTPStatus: Error { let code: Int }
 
     private func request(_ path: String, _ body: [String: Any], auth: String?) async throws -> [String: Any] {
-        var req = URLRequest(url: Self.baseURL.appendingPathComponent(path))
+        guard let base = Self.baseURL else { throw AIError.network }
+        var req = URLRequest(url: base.appendingPathComponent(path))
         req.httpMethod = "POST"
         req.timeoutInterval = 40
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -156,7 +213,7 @@ enum Keychain {
     static func set(_ key: String, _ value: String) {
         delete(key)
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: key,
-                                kSecValueData as String: Data(value.utf8), kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
+                                kSecValueData as String: Data(value.utf8), kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
         SecItemAdd(q as CFDictionary, nil)
     }
     static func get(_ key: String) -> String? {
