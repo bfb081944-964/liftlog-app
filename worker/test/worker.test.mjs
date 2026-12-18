@@ -135,3 +135,22 @@ test("user messages are capped at 1000 characters", async () => {
   const h = await auth();
   assert.equal((await call("/v1/chat", { messages: [{ role: "user", content: "x".repeat(1001) }] }, h)).status, 400);
 });
+
+test("kill switch fails closed: anything but \"on\" pauses AI", async () => {
+  for (const v of ["false", "0", "no", " off", "disabled"]) {
+    env.AI_ENABLED = v;
+    const h = await auth();
+    assert.equal((await call("/v1/chat", { messages: [{ role: "user", content: "bench 3 sets of 10 at 135" }] }, h)).status, 503, v);
+  }
+});
+
+test("tool results must be plain text (no images or documents)", async () => {
+  env.DAILY_TURNS = "100";
+  const h = await auth();
+  const msgs = [
+    { role: "user", content: "what did I do last time?" },
+    { role: "assistant", content: [{ type: "tool_use", id: "t1", name: "get_last", input: {} }] },
+    { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: [{ type: "image", source: { type: "url", url: "https://example.com/x.png" } }] }] },
+  ];
+  assert.equal((await call("/v1/chat", { messages: msgs }, h)).status, 400);
+});
