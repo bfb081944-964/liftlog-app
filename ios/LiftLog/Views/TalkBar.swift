@@ -13,6 +13,7 @@ struct TalkBar: View {
     /// Opened by the green mic: the person speaks with the iPhone keyboard's mic and we send after a pause.
     @State private var dictating = false
     @State private var sendAt: Date?
+    @State private var lastTypedAt: Date = .distantPast
     @State private var autoSend: Task<Void, Never>?
     static let pause: Double = 3.0
     @FocusState private var focused: Bool
@@ -22,7 +23,7 @@ struct TalkBar: View {
             if voice.isListening {
                 // Live words while speaking, big enough to read at arm's length.
                 VStack(alignment: .leading, spacing: 6) {
-                    Label("Listening…", systemImage: "waveform").font(.footnote.weight(.semibold)).foregroundStyle(.green)
+                    Label("Listening…", systemImage: "waveform").font(.footnote.weight(.semibold)).foregroundStyle(Color.okGreen)
                     Text(voice.transcript.isEmpty ? "Say your set" : voice.transcript)
                         .font(.title3.weight(.medium)).foregroundStyle(voice.transcript.isEmpty ? .secondary : .primary)
                         .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
@@ -40,7 +41,7 @@ struct TalkBar: View {
                 // Keyboard dictation: Apple's most accurate mic. Same pause-and-send as the web version.
                 VStack(alignment: .leading, spacing: 6) {
                     if typed.isEmpty {
-                        Label("Tap 🎤 on the keyboard and say your set", systemImage: "keyboard").font(.headline).foregroundStyle(.green)
+                        Label("Tap 🎤 on the keyboard and say your set", systemImage: "keyboard").font(.headline).foregroundStyle(Color.okGreen)
                         Text("It sends by itself when you stop talking.").font(.caption).foregroundStyle(.secondary)
                     } else {
                         Text(typed).font(.title3.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
@@ -107,10 +108,19 @@ struct TalkBar: View {
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6)
         .background(.bar)
         .sheet(isPresented: $showRecent) { RecentView() }
-        .onChange(of: typed) { _, t in
+        // A tap you can feel when a set is saved, so you don't have to look.
+        .sensoryFeedback(.success, trigger: assistant.savedCount)
+        .onChange(of: typed) { old, t in
             // Dictation fills the box in bursts; send once it has been quiet for 3 seconds.
+            // Typing letter by letter never sends by itself (tap ↑ or Send), and neither does a word picked
+            // from the keyboard's suggestions right after typing. A lone "." or space from dictation keeps the countdown.
+            let delta = t.count - old.count
+            if delta == 1, let c = t.last {
+                if c.isLetter || c.isNumber { lastTypedAt = .now; autoSend?.cancel(); autoSend = nil; sendAt = nil }
+                return
+            }
             autoSend?.cancel(); sendAt = nil
-            guard dictating, !t.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+            guard dictating, !t.trimmingCharacters(in: .whitespaces).isEmpty, Date.now.timeIntervalSince(lastTypedAt) > 4 else { return }
             sendAt = Date.now.addingTimeInterval(Self.pause)
             autoSend = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(Self.pause))
@@ -157,16 +167,16 @@ struct ReplyCard: View {
             if reply.thinking { ProgressView().frame(maxWidth: .infinity, alignment: .leading) }
             else { Text(reply.text).font(.body).fixedSize(horizontal: false, vertical: true) }
             if !reply.win.isEmpty {
-                Text(reply.win).font(.body.weight(.bold)).foregroundStyle(.green).fixedSize(horizontal: false, vertical: true)
+                Text(reply.win).font(.body.weight(.bold)).foregroundStyle(Color.okGreen).fixedSize(horizontal: false, vertical: true)
             }
-            if reply.upsell {
-                Text("You've used today's \(ProStore.freeAITurnsPerDay) free smart messages, so I used simple mode. Pro makes it unlimited.")
+            if !reply.upsell.isEmpty {
+                Text(reply.upsell)
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if !reply.thinking {
                 HStack(spacing: 18) {
                     if !reply.ops.isEmpty { Button("Undo") { assistant.undoReply() } }
-                    if reply.upsell { Button("Unlock Pro") { pro.showPaywall = true } }
+                    if !reply.upsell.isEmpty { Button("Unlock Pro") { pro.showPaywall = true } }
                     Button("Recent") { showRecent = true }
                     Spacer()
                     Button { assistant.dismiss() } label: { Image(systemName: "xmark").foregroundStyle(.secondary) }.accessibilityLabel("Close")
@@ -177,6 +187,13 @@ struct ReplyCard: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        // A logged set is confirmed in one glance, then the card clears itself. Answers to questions stay until closed.
+        .task(id: reply.id) {
+            guard !reply.thinking, !reply.ops.isEmpty, reply.upsell.isEmpty, !reply.text.contains("?") else { return }
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled else { return }
+            withAnimation { assistant.dismiss(reply.id) }
+        }
     }
 }
 

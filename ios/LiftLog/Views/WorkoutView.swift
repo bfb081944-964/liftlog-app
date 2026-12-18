@@ -3,15 +3,19 @@ import SwiftData
 import SwiftUI
 
 struct MainTabs: View {
+    @Environment(LiftStore.self) private var store
+    @Environment(Assistant.self) private var assistant
     var body: some View {
-        TabView {
+        @Bindable var store = store
+        TabView(selection: $store.selectedTab) {
             NavigationStack { WorkoutView().withTalkBar() }
-                .tabItem { Label("Workout", systemImage: "dumbbell") }
+                .tabItem { Label("Workout", systemImage: "dumbbell") }.tag(0)
             NavigationStack { HistoryView().withTalkBar() }
-                .tabItem { Label("History", systemImage: "calendar") }
-            NavigationStack { LiftsView().withTalkBar() }
-                .tabItem { Label("Progress", systemImage: "chart.line.uptrend.xyaxis") }
+                .tabItem { Label("History", systemImage: "calendar") }.tag(1)
+            NavigationStack { ProgressHub().withTalkBar() }
+                .tabItem { Label("Progress", systemImage: "chart.line.uptrend.xyaxis") }.tag(2)
         }
+        .onChange(of: store.selectedTab) { _, _ in assistant.dismiss() }
     }
 }
 
@@ -54,7 +58,7 @@ struct WorkoutView: View {
         HStack {
             TimelineView(.periodic(from: .now, by: 30)) { ctx in
                 Text(duration(ctx.date.timeIntervalSince(w.start)))
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(.green)
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen)
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(Color.green.opacity(0.15), in: Capsule())
             }
@@ -68,6 +72,7 @@ struct WorkoutView: View {
             .buttonStyle(.plain)
             Spacer()
         }
+        ToGoBar(workout: w)
         if order.isEmpty {
             Text("Tap the mic and say your first set, like “bench press, 10 reps at 135”.")
                 .foregroundStyle(.secondary).padding(20).frame(maxWidth: .infinity)
@@ -93,7 +98,7 @@ struct WorkoutView: View {
                         .accessibilityLabel("\(ex), close")
                         Button { store.focus = focused ? nil : ex } label: {
                             Label(focused ? "Say the fix now" : "Fix by voice", systemImage: "mic.fill")
-                                .font(.caption.weight(focused ? .semibold : .regular)).foregroundStyle(focused ? Color.green : Color.secondary)
+                                .font(.caption.weight(focused ? .semibold : .regular)).foregroundStyle(focused ? Color.okGreen : Color.secondary)
                         }
                         .buttonStyle(.plain)
                         .accessibilityHint("Then tap the mic and say the change")
@@ -125,6 +130,7 @@ struct WorkoutView: View {
         let done = store.finishedWorkouts
         // Always say what the app is for (NN/g: lead with what it does).
         Text("Log by voice, your gym notebook. Add a rep or a little weight each time.").font(.title3).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, -8)
+        if !done.isEmpty { WeekGlance() }
         if let last = done.last {
             Text("Last time").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
             NavigationLink { WorkoutDetailView(workout: last) } label: { WorkoutCard(workout: last) }.buttonStyle(.plain)
@@ -136,14 +142,10 @@ struct WorkoutView: View {
         if done.count >= 3 {
             // Experienced users can still find the steps again.
             Button(showHow ? "Hide what you can say" : "What can I say?") { withAnimation { showHow.toggle() } }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(.green)
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen)
                 .frame(maxWidth: .infinity).padding(.top, 4)
         }
-        // Saying the first set starts the workout; this is only for people who want the clock running first.
-        Button("Start the timer first") { store.startWorkout() }
-            .font(.subheadline.weight(.semibold)).foregroundStyle(.green)
-            .frame(maxWidth: .infinity).padding(.top, 6)
-            .accessibilityHint("Your workout also starts on its own when you say your first set")
+        // No start button: saying the first set starts the workout and its timer.
     }
 
     @ViewBuilder private func howItWorks(hasHistory: Bool) -> some View {
@@ -168,10 +170,10 @@ struct WorkoutView: View {
                 if hasHistory { Task { await assistant.send(askEx) } }
                 else { assistant.show("After your first workout, I'll answer this with your sets and weights from last time, so you know what to add next.", heard: askEx) }
             }
-            (Text("Hands busy? ").foregroundStyle(.green).fontWeight(.semibold) + Text("Say “Hey Siri, log a set in Lift Log”. It answers out loud.").foregroundStyle(.secondary))
+            (Text("Hands busy? ").foregroundStyle(Color.okGreen).fontWeight(.semibold) + Text("Say “Hey Siri, log a set in Lift Log”. It answers out loud.").foregroundStyle(.secondary))
                 .font(.footnote)
                 .padding(.horizontal, 16).padding(.top, 2)
-            (Text("Then beat it: ").foregroundStyle(.green).fontWeight(.semibold) + Text("add a rep, a little weight, or a bit more distance.").foregroundStyle(.secondary))
+            (Text("Then beat it: ").foregroundStyle(Color.okGreen).fontWeight(.semibold) + Text("add a rep, a little weight, or a bit more distance.").foregroundStyle(.secondary))
                 .font(.footnote)
                 .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 14)
         }
@@ -180,14 +182,14 @@ struct WorkoutView: View {
 
     @ViewBuilder private func row(_ icon: String, _ title: String, example: String, action: @escaping () -> Void) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon).font(.footnote.weight(.semibold)).foregroundStyle(.green)
+            Image(systemName: icon).font(.footnote.weight(.semibold)).foregroundStyle(Color.okGreen)
                 .frame(width: 28, height: 28).background(Color.green.opacity(0.15), in: Circle())
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
                 Button(action: action) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("“\(example)”").foregroundStyle(.primary).multilineTextAlignment(.leading)
-                        Label("Tap to try", systemImage: "hand.tap").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                        Label("Tap to try", systemImage: "hand.tap").font(.caption.weight(.semibold)).foregroundStyle(Color.okGreen)
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)

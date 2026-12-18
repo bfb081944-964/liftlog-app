@@ -10,6 +10,7 @@ struct SettingsView: View {
     @AppStorage("heightIn") private var heightIn = 0
     @AppStorage("bodyWeight") private var bodyWeight = 0.0
     @AppStorage("handsFreeMic") private var handsFree = false
+    @AppStorage("aiConsent") private var aiConsent = ""
     @AppStorage("speakReplies") private var speak = Speaker.Mode.headphones.rawValue
     @State private var cloudNote: String?
     @State private var showImport = false
@@ -40,29 +41,37 @@ struct SettingsView: View {
                     Picker("How to progress", selection: $store.defaultStyle) { ForEach(ProgressionStyle.allCases) { Text($0.label).tag($0) } }
                 } footer: { Text("You can also set this per lift, or just say “for curls I only want to add reps”.") }
                 Section {
+                    Toggle("Smart voice (AI)", isOn: Binding(get: { aiConsent == "yes" }, set: { aiConsent = $0 ? "yes" : "no" }))
                     Toggle("Hands-free mic", isOn: $handsFree)
                     Picker("Speak replies", selection: $speak) { ForEach(Speaker.Mode.allCases) { Text($0.label).tag($0.rawValue) } }
                 } header: { Text("Voice") } footer: {
                     Text((handsFree ? "One tap: the app listens by itself. Less accurate than the iPhone keyboard's mic."
                                     : "The green mic opens the iPhone keyboard so you can use its mic, the most accurate. Turn on for one-tap listening.")
-                         + " Lift Log can read its answers out loud so you don't need to look at your phone.")
+                         + " Lift Log can read its answers out loud so you don't need to look at your phone."
+                         + (aiConsent == "yes" ? " Smart voice sends what you say, and the workout history needed to answer, to Anthropic's Claude AI." : " Smart voice is off: simple mode understands plain sets like “bench 3 sets of 10 at 135”."))
                 }
                 Section {
                     Text("Say “Hey Siri, log a set in Lift Log”, then tell it your set. It's logged and Siri answers out loud, even with your phone in your pocket.")
                     ShortcutsLink()
-                    Text("No-hands option: Settings → Accessibility → Touch → Back Tap → Double Tap → Log a set. Then tap the back of your iPhone twice and talk.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Back Tap: tap the back of your iPhone twice and just talk.").font(.subheadline.weight(.semibold))
+                        Text("1. Open the Shortcuts app, tap +.\n2. Add “Dictate Text”, then Lift Log’s “Log a set”, then “Speak Text”.\n3. In Log a set, set “What did you do?” to Dictated Text.\n4. Settings → Accessibility → Touch → Back Tap → Double Tap → your shortcut.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 } header: { Text("Siri and Back Tap") }
                 Section("Lift Log Pro") {
-                    if ProStore.isTestBuild && !pro.purchased { Label("Test build: Pro features are on", systemImage: "hammer.fill").foregroundStyle(.green) }
-                    else if pro.isPro { Label("Pro unlocked. Thank you!", systemImage: "checkmark.seal.fill").foregroundStyle(.green) }
+                    if ProStore.isTestBuild && !pro.purchased { Label("Test build: Pro features are on", systemImage: "hammer.fill").foregroundStyle(Color.okGreen) }
+                    else if pro.isPro {
+                        Label("Pro is on. Thank you!", systemImage: "checkmark.seal.fill").foregroundStyle(Color.okGreen)
+                        Link("Manage subscription", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
+                    }
                     else {
-                        Button("Unlock Pro (\(pro.price))") { pro.showPaywall = true }
+                        Button("Get Pro (\(pro.priceLine))") { pro.showPaywall = true }
                         let trial = pro.trialLeft(finishedWorkouts: store.finishedWorkouts.count)
                         if trial > 0 {
-                            Text("Free trial: unlimited smart messages for your next \(trial) workout\(trial == 1 ? "" : "s"). Then \(ProStore.freeAITurnsPerDay) a day.").foregroundStyle(.secondary)
+                            Text("Free trial: everything in Pro for your next \(trial) workout\(trial == 1 ? "" : "s"). Logging and your history stay free after that.").foregroundStyle(.secondary)
                         } else {
-                            Text("Free today: \(pro.aiTurnsLeft) of \(ProStore.freeAITurnsPerDay) smart messages left. A workout in progress is never cut off.").foregroundStyle(.secondary)
+                            Text("Free plan: logging and your whole history. \(pro.aiTurnsLeft) of \(ProStore.freeAITurnsPerDay) smart logs left today; a workout in progress is never cut off.").foregroundStyle(.secondary)
                         }
                     }
                     Button("Restore purchase") { Task { await pro.restore() } }
@@ -75,7 +84,7 @@ struct SettingsView: View {
                 Section {
                     Button("Import from Lift Log (Claude version)") { showImport = true }
                     ShareLink(item: Backup.export(store), preview: SharePreview("Lift Log backup")) { Text("Export backup") }
-                } footer: { Text("In the Claude version: Settings → Copy backup, then paste it here.") }
+                } footer: { Text("A backup is also saved by itself every week in the Files app: On My iPhone › Lift Log. To bring sets over from the Claude version: Settings → Copy backup there, then Import here.") }
                 Section {
                     Link("Privacy policy", destination: privacyURL)
                     Button("Delete all my data", role: .destructive) { confirmErase = true }
@@ -131,6 +140,7 @@ enum Backup {
             var d: [String: Any] = ["kind": "e", "id": e.id.uuidString, "ts": Int(e.date.timeIntervalSince1970 * 1000), "ex": e.exercise,
                                     "wid": w.id.uuidString, "type": e.isWarmup ? "warmup" : "work", "sets": e.sets, "unit": e.unit.rawValue]
             if let r = e.reps { d["reps"] = r }; if let x = e.weight { d["w"] = x }; if let n = e.setNumber { d["setNo"] = n }
+            if let m = e.minutes { d["min"] = m }; if let x = e.distance { d["dist"] = x; d["du"] = e.distanceUnit ?? "km" }
             entries.append(d)
         } }
         let workouts: [[String: Any]] = ws.map { w in
@@ -151,7 +161,9 @@ enum Backup {
         guard let data = text.trimmingCharacters(in: .whitespacesAndNewlines).data(using: .utf8),
               let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let entries = root["entries"] as? [[String: Any]] else { return nil }
-        func num(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue }
+        // Damaged numbers (not finite, or absurdly large) are treated as missing or out of range, never crash.
+        func num(_ v: Any?) -> Double? { guard let d = (v as? NSNumber)?.doubleValue, d.isFinite, abs(d) < 1e13 else { return nil }; return d }
+        func int(_ v: Any?) -> Int? { num(v).map { abs($0) < 1_000_000 ? Int($0) : 1_000_000 } }
         let ctx = store.context
         let existing = Set(store.allEntries().map { "\($0.exercise)|\(Int($0.date.timeIntervalSince1970))" })
         var byKey: [String: Workout] = [:]
@@ -166,15 +178,23 @@ enum Backup {
         var count = 0
         for d in entries {
             guard let ex = d["ex"] as? String, !ex.isEmpty, let ts = num(d["ts"]) else { continue }
+            // Skip damaged rows (out-of-range numbers) instead of importing them.
+            var check = LoggedItem(exercise: ex, sets: int(d["sets"]), reps: int(d["reps"]), weight: num(d["w"]),
+                                   unit: WeightUnit(rawValue: d["unit"] as? String ?? ""))
+            check.minutes = num(d["min"]); check.distance = num(d["dist"])
+            if LiftStore.rangeProblem(check) != nil { continue }
             let date = Date(timeIntervalSince1970: ts / 1000)
             if existing.contains("\(ex)|\(Int(date.timeIntervalSince1970))") { continue }
             let wid = d["wid"] as? String ?? "day-" + date.formatted(.iso8601.year().month().day())
             let w = byKey[wid] ?? { let n = Workout(start: date); n.end = date.addingTimeInterval(3600); byKey[wid] = n; return n }()
             if !used.contains(wid) { ctx.insert(w); used.insert(wid) }
             w.start = min(w.start, date)
-            let e = SetEntry(exercise: ex, date: date, isWarmup: (d["type"] as? String) == "warmup", sets: Int(num(d["sets"]) ?? 1),
-                             reps: num(d["reps"]).map { Int($0) }, weight: num(d["w"]), unit: WeightUnit(rawValue: d["unit"] as? String ?? "") ?? store.unit,
-                             setNumber: num(d["setNo"]).map { Int($0) })
+            let e = SetEntry(exercise: ex, date: date, isWarmup: (d["type"] as? String) == "warmup", sets: int(d["sets"]) ?? 1,
+                             reps: int(d["reps"]), weight: num(d["w"]), unit: WeightUnit(rawValue: d["unit"] as? String ?? "") ?? store.unit,
+                             setNumber: int(d["setNo"]))
+            if let m = num(d["min"]), m > 0 { e.minutes = m }
+            if let x = num(d["dist"]), x > 0 { e.distance = x; e.distanceUnit = (d["du"] as? String) == "mi" ? "mi" : "km" }
+            if e.isCardio { e.weight = nil; e.reps = nil; e.sets = 1; e.isWarmup = false }
             ctx.insert(e); e.workout = w
             count += 1
         }
@@ -197,6 +217,14 @@ enum Backup {
         for w in store.workouts() { store.context.delete(w) }
         for i in store.infos() { store.context.delete(i) }
         store.save()
+        // "Delete all my data" means all of it: the weekly backup files and the saved recent questions too.
+        UserDefaults.standard.removeObject(forKey: "recent")
+        AppModel.shared.assistant.clearRecent()
+        if let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
+           let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
+            for f in files where f.lastPathComponent.hasPrefix("Lift Log backup ") { try? FileManager.default.removeItem(at: f) }
+        }
+        UserDefaults.standard.removeObject(forKey: "lastAutoBackup")
     }
 }
 
@@ -208,7 +236,7 @@ struct OnboardingView: View {
         @Bindable var store = store
         VStack(alignment: .leading, spacing: 24) {
             Spacer()
-            Image(systemName: "dumbbell.fill").font(.system(size: 44)).foregroundStyle(.green)
+            Image(systemName: "dumbbell.fill").font(.system(size: 44)).foregroundStyle(Color.okGreen)
             Text("Lift Log").font(.largeTitle.bold())
             VStack(alignment: .leading, spacing: 14) {
                 row("mic.fill", "Tap the mic and say what you lifted.")
@@ -226,6 +254,6 @@ struct OnboardingView: View {
     }
 
     private func row(_ icon: String, _ text: String) -> some View {
-        HStack(spacing: 14) { Image(systemName: icon).foregroundStyle(.green).frame(width: 28); Text(text) }
+        HStack(spacing: 14) { Image(systemName: icon).foregroundStyle(Color.okGreen).frame(width: 28); Text(text) }
     }
 }

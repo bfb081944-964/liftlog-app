@@ -66,7 +66,7 @@ struct LiftRow: View {
                     Text(topText)
                         .fontWeight(.semibold).monospacedDigit()
                     if trend.hasPrefix("+") {
-                        Text("▲ \(trend)").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                        Text("▲ \(trend)").font(.caption.weight(.semibold)).foregroundStyle(Color.okGreen)
                     }
                 }
             }
@@ -76,8 +76,8 @@ struct LiftRow: View {
 
 struct LiftDetailView: View {
     /// Weight of the top set, or for cardio the distance (minutes when no distance).
-    static func metric(_ es: [SetEntry], cardio: Bool) -> Double {
-        guard cardio else { return Progress.top(es).weight }
+    static func metric(_ es: [SetEntry], cardio: Bool, unit: WeightUnit? = nil) -> Double {
+        guard cardio else { return Progress.top(es, in: unit).weight }
         let c = Progress.cardio(es)
         return c.dist > 0 ? c.dist : c.min
     }
@@ -93,7 +93,8 @@ struct LiftDetailView: View {
         let ss = store.sessions(exercise)
         let reg = ss.filter { !$0.isLight }
         let cardio = ss.last.map { Progress.isCardio($0.entries) } ?? false
-        let metric: ([SetEntry]) -> Double = { es in Self.metric(es, cardio: cardio) }
+        let baseUnit = ss.last.map { Progress.unit($0.entries) }
+        let metric: ([SetEntry]) -> Double = { es in Self.metric(es, cardio: cardio, unit: baseUnit) }
         let best = ss.map { metric($0.entries) }.max() ?? 0
         let bestUnit = cardio ? (ss.last.map { Progress.cardio($0.entries).dist > 0 ? Progress.cardio($0.entries).unit : "min" } ?? "") : (ss.last.map { Progress.unit($0.entries).rawValue } ?? "")
         let chartTitle = cardio ? (bestUnit == "min" ? "Minutes" : "Distance") : "Top work set"
@@ -106,22 +107,23 @@ struct LiftDetailView: View {
                     stat("Group", store.group(exercise).title)
                 }
             }
-            if reg.count > 1, !pro.isPro {
+            let unlocked = pro.unlocked(finishedWorkouts: store.finishedWorkouts.count)
+            if reg.count > 1, !unlocked {
                 Section(chartTitle) { ProTeaser(text: "See this lift's progress chart.") }
             }
-            if reg.count > 1, pro.isPro {
+            if reg.count > 1, unlocked {
                 Section(chartTitle) {
                     Chart(Array(reg.suffix(12).enumerated()), id: \.offset) { i, s in
-                        LineMark(x: .value("Date", s.date), y: .value("Value", metric(s.entries))).foregroundStyle(.green)
-                        PointMark(x: .value("Date", s.date), y: .value("Value", metric(s.entries))).foregroundStyle(.green)
+                        LineMark(x: .value("Date", s.date), y: .value("Value", metric(s.entries))).foregroundStyle(Color.okGreen)
+                        PointMark(x: .value("Date", s.date), y: .value("Value", metric(s.entries))).foregroundStyle(Color.okGreen)
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
                     .frame(height: 180)
                 }
             }
-            if !t.text.isEmpty { Section("Next time") { Text(t.text).foregroundStyle(.green).fontWeight(.semibold) } }
+            if !t.text.isEmpty { Section("Next time") { Text(t.text).foregroundStyle(Color.okGreen).fontWeight(.semibold) } }
             Section("Recent sessions") {
-                ForEach(Array(ss.reversed().filter { pro.visible($0.date) }.prefix(5).enumerated()), id: \.offset) { _, s in
+                ForEach(Array(ss.reversed().prefix(5).enumerated()), id: \.offset) { _, s in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Progress.summary(s.entries))
                         Text(store.day(s.date) + (s.isLight ? " · light day" : "")).font(.caption).foregroundStyle(.secondary)

@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftData
 import SwiftUI
 
@@ -9,8 +10,8 @@ struct HistoryView: View {
     var body: some View {
         let _ = store.revision
         let all = workouts.filter { $0.end != nil && !($0.entries ?? []).isEmpty }
-        let done = all.filter { pro.visible($0.start) }
-        let hidden = all.count - done.count
+        // Your whole history is always free: it's your notebook.
+        let done = all
         List {
             ForEach(weeks(done), id: \.label) { wk in
                 Section("\(wk.label) · \(wk.items.count) workout\(wk.items.count > 1 ? "s" : "")") {
@@ -24,9 +25,6 @@ struct HistoryView: View {
                         }
                     }
                 }
-            }
-            if hidden > 0 {
-                Section { ProTeaser(text: "\(hidden) older workout\(hidden > 1 ? "s" : ""). Pro shows your full history.") }
             }
         }
         .overlay { if all.isEmpty { ContentUnavailableView("No workouts yet", systemImage: "calendar", description: Text("Finished workouts show up here.")) } }
@@ -105,7 +103,13 @@ struct WorkoutDetailView: View {
 
 struct SummaryView: View {
     @Environment(LiftStore.self) private var store
+    @Environment(ProStore.self) private var pro
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.requestReview) private var requestReview
+    @AppStorage("beatWorkouts") private var beatWorkouts = 0
+    @State private var cheer = false
+    @AppStorage("weekGoal") private var goal = 3
+    @AppStorage("progressPage2") private var page: ProgressHub.Page = .dashboard
     let workout: Workout
 
     var body: some View {
@@ -121,9 +125,17 @@ struct SummaryView: View {
             : comparable == 0 ? "First time logging these. Next time, beat them."
             : ups.isEmpty ? "Same as last time. Next time, beat the targets."
             : "You beat last time on \(ups.count) of \(comparable) exercise\(comparable == 1 ? "" : "s") 💪"
+        let newBests = store.bests().filter { $0.date >= workout.start }.count
+        let finished = store.finishedWorkouts.count
         NavigationStack {
             List {
-                Section { Text(head).font(.title2.weight(.bold)).listRowBackground(Color.clear) }
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(head).font(.title2.weight(.bold))
+                        if newBests > 0 { Text("🏆 \(newBests) new best\(newBests == 1 ? "" : "s")").font(.headline).foregroundStyle(Color.okGreen) }
+                    }
+                    .listRowBackground(Color.clear)
+                }
                 Section {
                     HStack {
                         stat("Time", "\(max(1, Int((workout.end ?? .now).timeIntervalSince(workout.start) / 60))) min")
@@ -134,11 +146,41 @@ struct SummaryView: View {
                 Section(workout.isLight ? "Light day, so targets stay the same" : "Up from last time") {
                     if workout.isLight { Text("Logged as a light day.").foregroundStyle(.secondary) }
                     else if ups.isEmpty { Text("Same as last time. Next time, aim for the targets.").foregroundStyle(.secondary) }
-                    else { ForEach(ups, id: \.0) { u in HStack { Text(u.0); Spacer(); Text("▲ \(u.1)").foregroundStyle(.green).fontWeight(.semibold) } } }
+                    else { ForEach(ups, id: \.0) { u in HStack { Text(u.0); Spacer(); Text("▲ \(u.1)").foregroundStyle(Color.okGreen).fontWeight(.semibold) } } }
+                }
+                // Right after a win, and only once the free trial is over: offer Pro (never during the trial).
+                if !ups.isEmpty, !pro.unlocked(finishedWorkouts: finished) {
+                    Section {
+                        Button { pro.showPaywall = true } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Keep your coach").font(.headline).foregroundStyle(.primary)
+                                Text("Ask anything about your training, see your report and lift charts, and log hands-free with Siri. \(pro.priceLine).")
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                Section {
+                    Button { dismiss(); page = .dashboard; store.selectedTab = 2 } label: {
+                        HStack {
+                            Text("\(store.stats(from: LiftStore.weekStart(.now)).workouts) of \(goal) workouts this week").foregroundStyle(.primary)
+                            Spacer()
+                            Text("See progress ›").fontWeight(.semibold).foregroundStyle(Color.okGreen)
+                        }
+                    }
                 }
             }
             .navigationTitle("Nice work")
             .toolbar { Button("Done") { dismiss() }.fontWeight(.semibold) }
+        }
+        .sensoryFeedback(.success, trigger: cheer)
+        .onAppear {
+            cheer = true
+            // Ask for an App Store rating once, after the 3rd workout where you beat last time.
+            if !ups.isEmpty {
+                beatWorkouts += 1
+                if beatWorkouts == 3 { requestReview() }
+            }
         }
     }
 

@@ -29,16 +29,18 @@ struct FlowLayout: Layout {
 /// One tappable set, e.g. "125×12", warm-ups small and grey.
 struct SetChip: View {
     let entry: SetEntry
+    @AppStorage("unit") private var defaultUnit = "lb"
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             if entry.isCardio {
                 Text(Progress.compact([entry])).font(.title3.weight(.semibold)).monospacedDigit()
             } else {
             if entry.isWarmup { Text("warm-up").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
-            Text((entry.weight.map(fmt) ?? "BW") + (entry.reps.map { "×\($0)" } ?? ""))
+            Text((entry.weight.map(fmt) ?? "BW") + (entry.reps.map { " × \($0)" } ?? ""))
                 .font(entry.isWarmup ? .body : .title2.weight(.semibold))
                 .foregroundStyle(entry.isWarmup ? .secondary : .primary)
                 .monospacedDigit()
+            if entry.weight != nil, entry.unit.rawValue != defaultUnit { Text(entry.unit.rawValue).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
             if entry.setCount > 1 { Text("× \(entry.setCount) sets").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
             }
         }
@@ -86,10 +88,10 @@ struct BeatLine: View {
         if workout?.isLight == true {
             Text("Light day: targets stay the same.").font(.subheadline).foregroundStyle(.secondary)
         } else if up.hasPrefix("+") {
-            Text("▲ \(up) vs last time. You beat it 💪").font(.body.weight(.bold)).foregroundStyle(.green)
+            Text("▲ \(up) vs last time. You beat it 💪").font(.body.weight(.bold)).foregroundStyle(Color.okGreen)
         } else if let r = t.regular {
             VStack(alignment: .leading, spacing: 2) {
-                (Text("To beat: ").bold().foregroundColor(.green) + Text(Progress.beatText(r.entries)))
+                (Text("To beat: ").bold().foregroundColor(Color.okGreen) + Text(Progress.beatText(r.entries)))
                 if !t.text.isEmpty { Text(t.text).font(.caption).foregroundStyle(.secondary) }
             }
         }
@@ -99,4 +101,9 @@ struct BeatLine: View {
 extension View {
     /// The talk bar sits above the tab bar on every screen.
     func withTalkBar() -> some View { safeAreaInset(edge: .bottom, spacing: 0) { TalkBar() } }
+}
+
+extension Color {
+    /// Green for text and icons: darker in light mode so it reads at arm's length (WCAG AA), Apple's green in dark mode.
+    static let okGreen = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.19, green: 0.82, blue: 0.35, alpha: 1) : UIColor(red: 0.12, green: 0.48, blue: 0.20, alpha: 1) })
 }
