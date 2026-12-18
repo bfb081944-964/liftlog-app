@@ -1,8 +1,8 @@
-# Lift Log Privacy Policy
+# GymTalk Privacy Policy
 
 _Last updated: December 17, 2026_
 
-Lift Log is made by Gary Brooks ("we"). This policy explains what happens to your information when you use the Lift Log iPhone app.
+GymTalk is made by Gary Brooks ("we"). This policy explains what happens to your information when you use the GymTalk iPhone app.
 
 ## The short version
 - No account, no ads, no tracking.
@@ -21,16 +21,16 @@ Your workouts, sets, settings and exercise names are stored on your device. If i
 - Anthropic processes the text to provide the response under its commercial terms, does not use it to train its models, and deletes it within 30 days (up to 2 years only if it's flagged for misuse). See Anthropic's privacy center for details.
 
 ## Backups
-Once a week the app saves a backup file of your workouts on your iPhone, in the Files app (On My iPhone › Lift Log). It stays on your device; we never receive it. The app keeps the last 4.
+Once a week the app saves a backup file of your workouts on your iPhone, in the Files app (On My iPhone › GymTalk). It stays on your device; we never receive it. The app keeps the last 4.
 
 ## Purchases
-Lift Log Pro is a yearly subscription bought through Apple. We don't receive your payment details; Apple only tells the app whether Pro is active. Manage or cancel it in your iPhone's Settings › your name › Subscriptions.
+GymTalk Pro is a yearly subscription bought through Apple. We don't receive your payment details; Apple only tells the app whether Pro is active. Manage or cancel it in your iPhone's Settings › your name › Subscriptions.
 
 ## Microphone and speech recognition
 Used only while the mic button is active, only to turn your speech into text.
 
 ## Children
-Lift Log is not directed to children under 13.
+GymTalk is not directed to children under 13.
 
 ## Your choices
 - Use the keyboard instead of the mic.
@@ -44,4 +44,4 @@ We'll update this page if anything changes and show the date above.
 You can ask what information we hold about you, or ask us to delete it, by emailing us. We answer within 30 days. Because we don't keep your workouts or what you say, there is usually nothing on our side to send or delete.
 
 ## Privacy officer and contact
-Gary Brooks is responsible for privacy at Lift Log (Canada, including Quebec's Law 25). Contact: bfb081944@gmail.com
+Gary Brooks is responsible for privacy at GymTalk (Canada, including Quebec's Law 25). Contact: bfb081944@gmail.com

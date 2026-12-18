@@ -1,10 +1,10 @@
-# Lift Log: security and spend safety
+# GymTalk: security and spend safety
 
 ## Spend limits (most you can ever be charged)
 | Layer | Setting |
 |---|---|
 | Anthropic prepaid credits | Auto-reload **off**. Credits bought: $50. When they run out, AI stops; the app keeps working in simple mode. |
-| Anthropic workspace "Lift Log" | Monthly spend limit $40. Email alerts at $10 and $25. Rate limits: Sonnet 20/min, Haiku 60/min. |
+| Anthropic workspace "GymTalk" | Monthly spend limit $40. Email alerts at $10 and $25. Rate limits: Sonnet 20/min, Haiku 60/min. |
 | Anthropic organization | Monthly spend limit $50. |
 | Server daily budget | `DAILY_BUDGET_USD` = 2 (whole app per day), `INSTALL_DAILY_USD` = 0.30 (one phone per day). Checked before every AI call. |
 | Kill switch | `AI_ENABLED` = off → AI stops in seconds. |
@@ -14,7 +14,7 @@
 ## Server variables (Cloudflare → Worker → Settings → Variables and Secrets)
 | Name | Type | Value |
 |---|---|---|
-| ANTHROPIC_API_KEY | Secret | Key from the **Lift Log** workspace only |
+| ANTHROPIC_API_KEY | Secret | Key from the **GymTalk** workspace only |
 | APP_SECRET | Secret | 64 random hex characters (PowerShell line below) |
 | MODEL | Text | claude-sonnet-5-5 |
 | LOG_MODEL | Text | claude-haiku-5-5 |
@@ -44,7 +44,7 @@ $b=New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create()
 **Bill climbing or Anthropic key leaked**
 1. Cloudflare: `AI_ENABLED` = off → Deploy.
 2. Anthropic Console → API Keys → disable the key.
-3. Create a new key in the Lift Log workspace → put it in Cloudflare.
+3. Create a new key in the GymTalk workspace → put it in Cloudflare.
 4. Check Usage to see when it started. Turn AI back on.
 
 **APP_SECRET leaked**

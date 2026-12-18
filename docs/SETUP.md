@@ -1,4 +1,4 @@
-# Lift Log: from zero to the App Store (Windows PC, no Mac)
+# GymTalk: from zero to the App Store (Windows PC, no Mac)
 
 Everything happens in a web browser on your PC, plus your iPhone for testing. GitHub's Macs build the app for you.
 
@@ -10,7 +10,7 @@ Everything happens in a web browser on your PC, plus your iPhone for testing. Gi
 | GitHub (private repo + Mac builds) | Free |
 | Server (Cloudflare Workers + D1) | Free |
 | Claude API (Haiku) | About $0.05–$0.30 per user per month. Set a monthly limit. |
-| What you charge | Free download + **Lift Log Pro** one-time unlock, $4.99 (change any time) |
+| What you charge | Free download + **GymTalk Pro** one-time unlock, $4.99 (change any time) |
 
 ## 1. Create the accounts
 
@@ -45,7 +45,7 @@ Pick a bundle ID, e.g. `com.yourname.liftlog`. Use it everywhere below.
 1. **Team ID**: https://developer.apple.com/account → Membership details → **Team ID**.
 2. **iCloud container**: Certificates, IDs & Profiles → **Identifiers** → **+** → **iCloud Containers** → identifier `iCloud.com.yourname.liftlog`.
 3. **App ID**: Identifiers → **+** → **App IDs** → App → Explicit Bundle ID `com.yourname.liftlog` → tick **iCloud** (choose *Include CloudKit support*, then **Edit** and select the container from step 2) and **Push Notifications** → Register.
-4. **App record**: https://appstoreconnect.apple.com → **Apps → + → New App** → iOS · Name "Lift Log" (if taken, "Lift Log – Voice Gym Log") · your bundle ID · SKU `liftlog`.
+4. **App record**: https://appstoreconnect.apple.com → **Apps → + → New App** → iOS · Name "GymTalk" (if taken, "GymTalk – Voice Gym Log") · your bundle ID · SKU `liftlog`.
 5. **API key for GitHub**: App Store Connect → **Users and Access → Integrations → App Store Connect API** → **Generate API Key** → name `GitHub` · Access **Admin** → download the `.p8` file (only downloadable once). Note the **Key ID** and **Issuer ID** on that page.
 6. **Paid apps agreement**: App Store Connect → **Business** → accept the **Paid Apps** agreement and add your bank and tax details (needed to sell Pro).
 7. **Small Business Program** (Apple keeps 15% instead of 30%): https://developer.apple.com/app-store/small-business-program/ → Enroll.
@@ -80,8 +80,8 @@ Apple requires a public link. Fill in your name and email in `docs/PRIVACY_POLIC
 1. GitHub repo → **Actions** → **iOS → TestFlight** → **Run workflow** → iCloud database **Development** → Run.
 2. It takes 15–30 minutes. Green tick = uploaded. Red cross = open it and send the error to Claude.
 3. App Store Connect → your app → **TestFlight**. When the build shows "Ready to Test", add yourself under **Internal Testing**.
-4. On your iPhone install **TestFlight** from the App Store, accept the invite, install Lift Log.
-5. Bring your history over: in the Claude version → Settings → **Copy backup**; in the new app → Settings → **Import from Lift Log (Claude version)** → paste.
+4. On your iPhone install **TestFlight** from the App Store, accept the invite, install GymTalk.
+5. Bring your history over: in the Claude version → Settings → **Copy backup**; in the new app → Settings → **Import from GymTalk (Claude version)** → paste.
 
 ## 8. Turn on iCloud sync for real users (one time)
 
@@ -94,11 +94,11 @@ Apple requires a public link. Fill in your name and email in `docs/PRIVACY_POLIC
 1. Run the workflow with **Production**.
 2. App Store Connect → your app → **Pricing and Availability** → price **Free**.
 3. App Store Connect → your app → **Monetization → In-App Purchases → +** → type **Non-Consumable**:
-   - Reference name `Lift Log Pro` · Product ID **`com.yourname.liftlog.pro`** (your bundle ID + `.pro`, exactly)
-   - Price **$4.99** · Display name "Lift Log Pro" · Description "Unlimited smart voice, full history and progress charts."
+   - Reference name `GymTalk Pro` · Product ID **`com.yourname.liftlog.pro`** (your bundle ID + `.pro`, exactly)
+   - Price **$4.99** · Display name "GymTalk Pro" · Description "Unlimited smart voice, full history and progress charts."
    - Review screenshot: a screenshot of the Pro screen (Settings → Unlock Pro) · Save
    - Test it first: TestFlight builds use Apple's sandbox, so buying Pro there is free.
-4. On the version page, under **In-App Purchases**, add Lift Log Pro so it's reviewed with the app.
+4. On the version page, under **In-App Purchases**, add GymTalk Pro so it's reviewed with the app.
 5. Fill in the listing from `docs/APP_STORE.md` (text, keywords, privacy answers, review notes).
 6. **Screenshots**: on your iPhone (TestFlight build) take 3–5 screenshots (Workout with sets, the reply card, History, a lift's chart). App Store Connect asks for a large-iPhone size; send your iPhone 13 screenshots to Claude to resize them to fit.
 7. **Build** → pick the newest → **Add for Review** → **Submit**. Review usually takes 1–3 days.

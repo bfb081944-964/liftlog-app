@@ -1,18 +1,18 @@
 # App Store listing
 
 ## Name
-Lift Log (working name; rename before launch: "Lift Log" is taken by several apps. Check the App Store, USPTO and CIPO first.)
+GymTalk: Voice Workout Log (App Store name, 26 of 30 characters). On the Home Screen: GymTalk.
 
 ## Subtitle (30 characters)
-Voice Gym Log: Beat Last Time
+Say your sets. Beat last time.
 
 ## Promotional text
-Say your sets. Beat last time. No typing, no setup: Lift Log remembers every lift and tells you what to beat today.
+Say your sets. Beat last time. No typing, no setup: GymTalk remembers every lift and tells you what to beat today.
 
 ## Description
 Your gym notebook that talks back: it tells you what to beat, and cheers when you do.
 
-Tap the mic and say “bench, three sets of 8 at 155.” Lift Log saves it instantly. Next time, every exercise shows what you did last time and what to beat today. Beat it and you'll know: “▲ +5 lb vs last time. You beat it 💪”.
+Tap the mic and say “bench, three sets of 8 at 155.” GymTalk saves it instantly. Next time, every exercise shows what you did last time and what to beat today. Beat it and you'll know: “▲ +5 lb vs last time. You beat it 💪”.
 
 • No typing, no setup, no routines to build: just say your sets
 • Cardio too: “stationary bike, 50 minutes, 10 km”
@@ -21,7 +21,7 @@ Tap the mic and say “bench, three sets of 8 at 155.” Lift Log saves it insta
 • Light days that don't mess up your targets
 • Your whole history, free forever. Syncs privately through your iCloud. No account, no ads.
 
-Lift Log Pro ($24.99/year): your coach knows every lift (ask anything), the Report and a chart for every lift, hands-free logging with Siri, and unlimited smart voice. Your first 5 workouts include everything in Pro, free.
+GymTalk Pro ($24.99/year): your coach knows every lift (ask anything), the Report and a chart for every lift, hands-free logging with Siri, and unlimited smart voice. Your first 5 workouts include everything in Pro, free.
 
 ## Keywords (100 characters)
 workout tracker,gym log,progressive overload,weightlifting,strength,notebook,voice,hands free,sets,reps
@@ -34,7 +34,7 @@ workout tracker,gym log,progressive overload,weightlifting,strength,notebook,voi
 5. See every lift climb.
 
 ## Price
-Free download. Auto-renewable subscription **Lift Log Pro**, 1 year, **$24.99**, product ID `<bundle id>.pro.yearly`, in a subscription group named "Lift Log Pro". No monthly option.
+Free download. Auto-renewable subscription **GymTalk Pro**, 1 year, **$24.99**, product ID `<bundle id>.pro.yearly`, in a subscription group named "GymTalk Pro". No monthly option.
 
 Free forever: voice logging (plain sets are read on the phone; a daily allowance of smart logging for the rest), last time and "To beat" targets, light days, editing, full history, the Dashboard, "what did I do last time?", iCloud sync.
 Pro (and the first 5 workouts for everyone): the smart coach (any question, advice), the Report and lift charts, Siri hands-free, unlimited smart voice.
@@ -60,11 +60,11 @@ Sharing with a third-party AI (guideline 5.1.2(i)): before the first smart messa
 Workout history is stored on the device and in the user's own iCloud. Only what a smart message needs is sent, and the server does not store it.
 
 ## Review notes (paste into "Notes" for App Review)
-Lift Log needs no account or login.
+GymTalk needs no account or login.
 
 To test: tap the green mic button at the bottom and say (or tap the keyboard icon and type): "bench 2 warm-up sets at 45 pounds, then 3 sets of 12 at 125 pounds". The set appears on the Workout screen. Then type "what did I do on bench last time?". Tap Finish (top right) to see the summary; History shows the workout.
 
-Lift Log Pro (yearly subscription) is in Settings → Get Pro, on locked Report/chart cards, and on the workout summary after the free first 5 workouts. To see the paywall quickly: Settings → Get Pro. Restore purchase is in Settings. Note: App Store submission builds are made with tester Pro turned off (workflow input "tester_pro" = NO), so the reviewer sees the real paywall.
+GymTalk Pro (yearly subscription) is in Settings → Get Pro, on locked Report/chart cards, and on the workout summary after the free first 5 workouts. To see the paywall quickly: Settings → Get Pro. Restore purchase is in Settings. Note: App Store submission builds are made with tester Pro turned off (workflow input "tester_pro" = NO), so the reviewer sees the real paywall.
 
 Before the first smart message, the app asks for consent to send it to Anthropic's Claude (Allow / Use simple mode). The microphone and speech recognition are used only while the mic button is active. Speech is transcribed by Apple's speech recognition (on the device when available, otherwise by Apple's servers). The transcribed text is sent to our server, which uses Anthropic's Claude to understand it; text is not stored. Workout data is stored only on the device and in the user's private iCloud database.
 
