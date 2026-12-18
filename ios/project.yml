@@ -31,13 +31,16 @@ targets:
         CFBundleDisplayName: Lift Log
         LLApiBaseURL: "${API_BASE_URL}"
         LLPrivacyURL: "${PRIVACY_URL}"
+        LLTesterPro: "${TESTER_PRO}"
         NSMicrophoneUsageDescription: Lift Log listens when you tap the mic so you can log sets by voice.
-        NSSpeechRecognitionUsageDescription: Lift Log turns what you say into sets, reps and weights.
+        NSSpeechRecognitionUsageDescription: Lift Log turns what you say into sets, reps and weights. Apple may process speech on its servers when on-device recognition isn't available.
         UIBackgroundModes: [remote-notification]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.healthcare-fitness
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
     entitlements:
       path: LiftLog/LiftLog.entitlements
       properties:
