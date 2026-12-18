@@ -1,4 +1,4 @@
-# Lift Log (App Store version)
+# GymTalk (App Store version)
 
 Voice-first iPhone workout log. Talk to log sets, ask what you did last time, get today's target.
 
@@ -43,9 +43,9 @@ Run tests: `cd worker && npm test` (Node 22+).
 
 ## Business model
 
-Free download + **Lift Log Pro** one-time unlock ($4.99, StoreKit 2 non-consumable `<bundle id>.pro`, `Logic/ProStore.swift`). Free: 15 smart (Claude) messages a day, then the offline reader; 30 days of visible history; no charts. Pro: unlimited (server fair-use cap 150/day), full history, charts. Claude Haiku costs roughly $0.05–$0.30 per user per month; the global daily cap and the Claude Console spend limit protect the bill. The free allowance is counted on the phone; the server's per-install cap is the hard limit.
+Free download + **GymTalk Pro** one-time unlock ($4.99, StoreKit 2 non-consumable `<bundle id>.pro`, `Logic/ProStore.swift`). Free: 15 smart (Claude) messages a day, then the offline reader; 30 days of visible history; no charts. Pro: unlimited (server fair-use cap 150/day), full history, charts. Claude Haiku costs roughly $0.05–$0.30 per user per month; the global daily cap and the Claude Console spend limit protect the bill. The free allowance is counted on the phone; the server's per-install cap is the hard limit.
 
 ## Next steps (not in 1.0)
 
 - App Attest on `/v1/register` so only the genuine app can get a token (today: signed install tokens + per-install and global limits).
-- Siri / App Shortcuts ("Log a set in Lift Log"), Apple Watch, widgets.
+- Siri / App Shortcuts ("Log a set in GymTalk"), Apple Watch, widgets.
