@@ -52,7 +52,7 @@ final class LogicTests: XCTestCase {
     func testSummaryAndSuggest() {
         let es: [SetLike] = [S(isWarmup: true, setCount: 2, weight: 45), S(setCount: 3, reps: 12, weight: 125)]
         XCTAssertEqual(LiftLog.Progress.summary(es, words: true), "2 warm-up sets at 45 lb, then 3 work sets of 12 at 125 lb")
-        XCTAssertEqual(LiftLog.Progress.compact(es), "3 sets · 125×12 lb")
+        XCTAssertEqual(LiftLog.Progress.compact(es), "3 sets · 125 lb × 12")
         XCTAssertEqual(LiftLog.Progress.suggest("Bench press", es, style: .auto), "You hit 12 reps, so try 130 lb for 8+.")
         XCTAssertEqual(LiftLog.Progress.suggest("Bench press", es, style: .reps), "Stay at 125 lb, aim for 13 reps.")
         XCTAssertEqual(LiftLog.Progress.suggest("Squat", es, style: .weight), "Try 135 lb for 3 sets of 12.")
@@ -63,5 +63,26 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(LiftLog.Progress.compare([S(setCount: 3, reps: 10, weight: 100)], before), "+2 reps")
         XCTAssertEqual(LiftLog.Progress.compare([S(setCount: 3, reps: 8, weight: 105)], before), "+5 lb")
         XCTAssertEqual(LiftLog.Progress.compare(before, before), "")
+        // kg vs lb: 70 kg (≈154 lb) beats 145 lb.
+        XCTAssertEqual(LiftLog.Progress.compare([S(setCount: 3, reps: 6, weight: 70, unit: .kg)], [S(setCount: 3, reps: 6, weight: 145)]), "+4 kg")
+    }
+
+    func testQuestionsGoToTheCoach() {
+        XCTAssertTrue(LiftStore.isQuestion("what did I do on bench last time?"))
+        XCTAssertTrue(LiftStore.isQuestion("how's my squat going"))
+        XCTAssertTrue(LiftStore.isQuestion("should I add weight on rows"))
+        XCTAssertFalse(LiftStore.isQuestion("bench 3 sets of 8 at 155"))
+        XCTAssertFalse(LiftStore.isQuestion("stationary bike 50 minutes 10 km"))
+    }
+
+    func testCardioAndShorthand() {
+        let a = OfflineParser.parse("stationary bike 50 minutes 10 km", defaultUnit: .lb, resolve: resolve)
+        XCTAssertEqual(a.count, 1); XCTAssertEqual(a[0].minutes, 50); XCTAssertEqual(a[0].distance, 10); XCTAssertNil(a[0].weight)
+        let b = OfflineParser.parse("treadmill 30 minutes", defaultUnit: .lb, resolve: resolve)
+        XCTAssertEqual(b[0].minutes, 30); XCTAssertNil(b[0].weight)
+        let c = OfflineParser.parse("squat 135 x 8 x 3", defaultUnit: .lb, resolve: resolve)
+        XCTAssertEqual(c[0].weight, 135); XCTAssertEqual(c[0].reps, 8); XCTAssertEqual(c[0].sets, 3)
+        XCTAssertNotNil(LiftStore.rangeProblem(LoggedItem(exercise: "Bench press", sets: 135, reps: 8)))
+        XCTAssertNil(LiftStore.rangeProblem(LoggedItem(exercise: "Bench press", sets: 3, reps: 8, weight: 135, unit: .lb)))
     }
 }
