@@ -13,13 +13,20 @@ struct TellLiftLogIntent: AppIntent {
     var request: String
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let a = AppModel.shared.assistant
+        let m = AppModel.shared
+        // Hands-free with Siri is part of Pro (free during the first 5 workouts).
+        if !m.pro.unlocked(finishedWorkouts: m.store.finishedWorkouts.count) {
+            let line = "Logging with Siri is part of Lift Log Pro. Open Lift Log to log this set."
+            return .result(value: line, dialog: "\(line)")
+        }
         await a.send(request, quiet: true)   // Siri says the answer itself
         let r = a.reply
         let said = [r?.text ?? "", r?.win ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
         let line = Speaker.speakable(said.isEmpty ? "Sorry, I didn't catch that." : said)
-        return .result(dialog: "\(line)")
+        // The reply is also returned, so a Back Tap shortcut can add "Speak Text" and hear it.
+        return .result(value: line, dialog: "\(line)")
     }
 }
 

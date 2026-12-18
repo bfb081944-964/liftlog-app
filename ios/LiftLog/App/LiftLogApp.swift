@@ -10,17 +10,27 @@ final class AppModel {
     let store: LiftStore
     let pro: ProStore
     let assistant: Assistant
+    /// Set when the saved workouts couldn't be opened; the app shows a recovery screen instead of crashing.
+    let storageError: String?
 
     private init() {
         let schema = Schema([Workout.self, SetEntry.self, ExerciseInfo.self])
         // Syncs through the person's private iCloud database when available;
         // without iCloud (or when it is full) everything still saves on the phone.
         let cloud = ModelConfiguration(schema: schema, cloudKitDatabase: .automatic)
+        var failure: String? = nil
         if let c = try? ModelContainer(for: schema, configurations: cloud) {
             container = c
         } else {
-            container = try! ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, cloudKitDatabase: .none))
+            do {
+                container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, cloudKitDatabase: .none))
+            } catch {
+                // Never crash on launch. Open an empty in-memory store and show the recovery screen; the saved file is left untouched.
+                failure = error.localizedDescription
+                container = try! ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
+            }
         }
+        storageError = failure
         store = LiftStore(context: container.mainContext)
         pro = ProStore()
         assistant = Assistant(store: store, pro: pro)
@@ -53,6 +63,14 @@ struct RootView: View {
     }
 
     var body: some View {
+        if let err = AppModel.shared.storageError {
+            StorageRecoveryView(detail: err)
+        } else {
+            main
+        }
+    }
+
+    private var main: some View {
         MainTabs()
             .environment(store)
             .environment(assistant)
@@ -61,11 +79,66 @@ struct RootView: View {
             .tint(.green)
             .sheet(isPresented: Binding(get: { pro.showPaywall }, set: { pro.showPaywall = $0 })) { PaywallView().environment(pro) }
             .sheet(item: Binding(get: { store.finished }, set: { store.finished = $0 })) { w in
-                SummaryView(workout: w).environment(store)
+                SummaryView(workout: w).environment(store).environment(pro)
             }
-            .onChange(of: phase) { _, p in if p == .active { store.checkAutoFinish() } }
+            .sheet(isPresented: Binding(get: { assistant.askConsent }, set: { _ in })) {
+                AIConsentView { assistant.answerConsent($0) }.interactiveDismissDisabled()
+            }
+            .onChange(of: phase) { _, p in if p == .active { store.checkAutoFinish(); AutoBackup.runIfDue(store) } }
+            .onAppear { store.checkAutoFinish(); AutoBackup.runIfDue(store) }
+    }
+}
 
-            .onAppear { store.checkAutoFinish() }
+/// One-time question before anything is sent to the AI (App Store guideline 5.1.2(i)).
+struct AIConsentView: View {
+    let answer: (Bool) -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Image(systemName: "waveform.and.mic").font(.largeTitle).foregroundStyle(Color.okGreen)
+            Text("Smart voice uses AI").font(.title2.weight(.bold))
+            Text("To understand what you say and answer questions like “what did I do last time?”, Lift Log sends your words, and the workout history needed to answer (exercises, sets, weights, dates), to our server and to Anthropic's Claude AI.")
+            Text("Nothing is stored on our server, and no name or account is sent. You can change this any time in Settings → Voice.")
+                .font(.subheadline).foregroundStyle(.secondary)
+            Spacer()
+            Button { answer(true) } label: { Text("Allow").fontWeight(.semibold).frame(maxWidth: .infinity).frame(height: 50) }
+                .buttonStyle(.borderedProminent).tint(.green)
+            Button { answer(false) } label: { Text("Use simple mode (no AI)").frame(maxWidth: .infinity).frame(height: 44) }
+        }
+        .padding(24)
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// Shown instead of crashing if the saved workouts can't be opened (for example after a bad update).
+struct StorageRecoveryView: View {
+    let detail: String
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "externaldrive.badge.exclamationmark").font(.system(size: 48)).foregroundStyle(.orange)
+            Text("Lift Log couldn't open your workouts").font(.title2.weight(.bold)).multilineTextAlignment(.center)
+            Text("Your data hasn't been deleted. It's still on this iPhone and in iCloud. Please update Lift Log from the App Store or TestFlight, then open it again. Weekly backups are in the Files app: On My iPhone › Lift Log.")
+                .multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Text(detail).font(.caption2).foregroundStyle(.tertiary).multilineTextAlignment(.center)
+        }
+        .padding(32)
+    }
+}
+
+/// Saves a backup file once a week to Files › On My iPhone › Lift Log, and keeps the last 4.
+@MainActor
+enum AutoBackup {
+    static func runIfDue(_ store: LiftStore) {
+        let last = UserDefaults.standard.object(forKey: "lastAutoBackup") as? Date ?? .distantPast
+        guard Date.now.timeIntervalSince(last) > 7 * 86400, !store.allEntries().isEmpty,
+              let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let name = "Lift Log backup " + Date.now.formatted(.iso8601.year().month().day()) + ".json"
+        do {
+            try Backup.export(store).write(to: dir.appendingPathComponent(name), atomically: true, encoding: .utf8)
+            UserDefaults.standard.set(Date.now, forKey: "lastAutoBackup")
+            let old = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+            let backups = old.filter { $0.lastPathComponent.hasPrefix("Lift Log backup ") }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+            for f in backups.dropFirst(4) { try? FileManager.default.removeItem(at: f) }
+        } catch { }
     }
 }
 
