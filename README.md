@@ -37,7 +37,7 @@ Voice-first iPhone workout log. Talk to log sets, ask what you did last time, ge
 
 ## Server settings (Cloudflare worker)
 
-Secrets: `ANTHROPIC_API_KEY`, `APP_SECRET` (32+ characters). Optional variables: `MODEL` (default `claude-haiku-5-5`), `MAX_TOKENS` (600), `DAILY_TURNS` (150 per install per day), `GLOBAL_DAILY_CALLS` (20000), `REGISTRATIONS_PER_IP` (20). D1 binding: `DB`.
+Secrets: `ANTHROPIC_API_KEY`, `APP_SECRET` (32+ characters). Variables: `AI_ENABLED` (`on`; anything else pauses AI), `DAILY_BUDGET_USD` (2), `INSTALL_DAILY_USD` (0.30), `MODEL` (coach, default `claude-sonnet-5-5`), `LOG_MODEL` (default `claude-haiku-5-5`), `COACH_DAILY` (30), `COACH_MAX_TOKENS` (1500), `MAX_TOKENS` (600), `DAILY_TURNS` (150), `GLOBAL_DAILY_CALLS` (6000), `REGISTRATIONS_PER_IP` (5), `GLOBAL_REGISTRATIONS` (300), `ALERT_URL` (optional). D1 binding: `DB`. See docs/SECURITY.md.
 
 Run tests: `cd worker && npm test` (Node 22+).
 
