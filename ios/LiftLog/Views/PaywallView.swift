@@ -40,6 +40,7 @@ struct PaywallView: View {
             }
             .toolbar { Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close") }
             .onAppear { pro.message = nil }
+            .onChange(of: pro.isPro) { _, on in if on { dismiss() } }
         }
     }
 

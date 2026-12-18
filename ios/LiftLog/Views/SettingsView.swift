@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(LiftStore.self) private var store
     @Environment(ProStore.self) private var pro
     @Environment(\.dismiss) private var dismiss
+    @State private var showPaywall = false   // shown from inside this sheet (a sheet can't open another from the root)
     @AppStorage("heightIn") private var heightIn = 0
     @AppStorage("bodyWeight") private var bodyWeight = 0.0
     @AppStorage("handsFreeMic") private var handsFree = false
@@ -66,7 +67,7 @@ struct SettingsView: View {
                         Link("Manage subscription", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
                     }
                     else {
-                        Button("Get Pro (\(pro.priceLine))") { pro.showPaywall = true }
+                        Button("Get Pro (\(pro.priceLine))") { showPaywall = true }
                         let trial = pro.trialLeft(finishedWorkouts: store.finishedWorkouts.count)
                         if trial > 0 {
                             Text("Free trial: everything in Pro for your next \(trial) workout\(trial == 1 ? "" : "s"). Logging and your history stay free after that.").foregroundStyle(.secondary)
@@ -92,6 +93,7 @@ struct SettingsView: View {
                 if let message { Section { Text(message).foregroundStyle(.secondary) } }
             }
             .navigationTitle("Settings")
+            .sheet(isPresented: $showPaywall) { PaywallView().environment(pro) }
             .toolbar { Button("Done") { dismiss() }.fontWeight(.semibold) }
             .task { cloudNote = await CloudStatus.check() }
             .sheet(isPresented: $showImport) { ImportView { n in message = "Imported \(n) sets." } }
@@ -218,6 +220,7 @@ enum Backup {
         for i in store.infos() { store.context.delete(i) }
         store.save()
         // "Delete all my data" means all of it: the weekly backup files and the saved recent questions too.
+        store.clearUndo()
         UserDefaults.standard.removeObject(forKey: "recent")
         AppModel.shared.assistant.clearRecent()
         if let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,

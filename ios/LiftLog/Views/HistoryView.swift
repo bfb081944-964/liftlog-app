@@ -107,6 +107,7 @@ struct SummaryView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.requestReview) private var requestReview
     @AppStorage("beatWorkouts") private var beatWorkouts = 0
+    @State private var showPaywall = false   // shown from inside this sheet
     @State private var cheer = false
     @AppStorage("weekGoal") private var goal = 3
     @AppStorage("progressPage2") private var page: ProgressHub.Page = .dashboard
@@ -143,15 +144,17 @@ struct SummaryView: View {
                         stat("Work sets", "\(Progress.expand(es.filter { !$0.isWarmup }).count)")
                     }
                 }
+                if comparable > 0 || workout.isLight {
                 Section(workout.isLight ? "Light day, so targets stay the same" : "Up from last time") {
                     if workout.isLight { Text("Logged as a light day.").foregroundStyle(.secondary) }
                     else if ups.isEmpty { Text("Same as last time. Next time, aim for the targets.").foregroundStyle(.secondary) }
                     else { ForEach(ups, id: \.0) { u in HStack { Text(u.0); Spacer(); Text("▲ \(u.1)").foregroundStyle(Color.okGreen).fontWeight(.semibold) } } }
                 }
+                }
                 // Right after a win, and only once the free trial is over: offer Pro (never during the trial).
                 if !ups.isEmpty, !pro.unlocked(finishedWorkouts: finished) {
                     Section {
-                        Button { pro.showPaywall = true } label: {
+                        Button { showPaywall = true } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Keep your coach").font(.headline).foregroundStyle(.primary)
                                 Text("Ask anything about your training, see your report and lift charts, and log hands-free with Siri. \(pro.priceLine).")
@@ -171,6 +174,7 @@ struct SummaryView: View {
                 }
             }
             .navigationTitle("Nice work")
+            .sheet(isPresented: $showPaywall) { PaywallView().environment(pro) }
             .toolbar { Button("Done") { dismiss() }.fontWeight(.semibold) }
         }
         .sensoryFeedback(.success, trigger: cheer)
