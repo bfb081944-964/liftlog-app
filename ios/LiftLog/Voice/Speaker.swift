@@ -48,6 +48,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         var t = raw
         for sym in ["✓", "▲", "💪", "→"] { t = t.replacingOccurrences(of: sym, with: sym == "→" ? " to " : "") }
         let rules: [(String, String)] = [
+            (#"(\d+(?:\.\d+)?) lb × (\d+)"#, "$1 pounds for $2"), (#"(\d+(?:\.\d+)?) kg × (\d+)"#, "$1 kilos for $2"),
             (#"(\d+(?:\.\d+)?) × (\d+) lb"#, "$1 pounds for $2"), (#"(\d+(?:\.\d+)?) × (\d+) kg"#, "$1 kilos for $2"),
             (#"(\d+(?:\.\d+)?) × (\d+)"#, "$1 for $2"), (#"\bkm/h\b"#, "kilometres an hour"), (#"\bmi/h\b"#, "miles an hour"),
             (#"\blb\b"#, "pounds"), (#"\bkg\b"#, "kilos"), (#"\bkm\b"#, "kilometres"), (#"\bmin\b"#, "minutes"), ("·", ","),
