@@ -418,7 +418,10 @@ const TOOLS = [
 
 const TOOL_NAMES = new Set(TOOLS.map(t => t.name));
 const INSTALL_RE = /^[A-Za-z0-9-]{16,64}$/;
-const MAX_BODY = 64000, MAX_MESSAGES = 40, MAX_TEXT = 4000;
+const MAX_BODY = 32000, MAX_MESSAGES = 40, MAX_TEXT = 4000, MAX_SAY = 1000;
+// $ per million tokens [input, output]. An unknown model is treated as expensive.
+const PRICE = { "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.10, 0.50] };
+const usd = (m) => PRICE[m] || [15, 75];
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -428,11 +431,19 @@ class HttpError extends Error { constructor(status, detail) { super(detail); thi
 function settings(env) {
   const n = (v, d) => (v === undefined || v === "" || isNaN(Number(v)) ? d : Number(v));
   return {
-    model: env.MODEL || "claude-haiku-5-5",
-    maxTokens: n(env.MAX_TOKENS, 600),
+    model: env.MODEL || "claude-sonnet-5-5",           // smart coach: questions, advice, corrections
+    logModel: env.LOG_MODEL || "claude-haiku-5-5",     // plain set logging (fast and cheap)
+    coachDaily: n(env.COACH_DAILY, 30),               // smart-coach turns per install per day
+    maxTokens: n(env.MAX_TOKENS, 600),                // longest reply for logging (Haiku)
+    coachMaxTokens: n(env.COACH_MAX_TOKENS, 1500),    // longest reply for the coach (Sonnet)
     dailyTurns: n(env.DAILY_TURNS, 150),
-    globalDaily: n(env.GLOBAL_DAILY_CALLS, 20000),
-    regPerIp: n(env.REGISTRATIONS_PER_IP, 20),
+    globalDaily: n(env.GLOBAL_DAILY_CALLS, 6000),
+    regPerIp: n(env.REGISTRATIONS_PER_IP, 5),
+    globalRegs: n(env.GLOBAL_REGISTRATIONS, 300),     // new installs per day, all together
+    // Money limits. Nothing is ever sent to Anthropic if it could push today's spend past these.
+    aiOn: String(env.AI_ENABLED || "on").toLowerCase() !== "off",   // kill switch: AI_ENABLED=off
+    budget: n(env.DAILY_BUDGET_USD, 2) * 1e6,         // whole app, micro-dollars per day (UTC)
+    installBudget: n(env.INSTALL_DAILY_USD, 0.30) * 1e6, // one install, micro-dollars per day
   };
 }
 
@@ -462,7 +473,7 @@ function validateMessages(messages) {
   for (const m of messages) {
     if (!m || (m.role !== "user" && m.role !== "assistant") || Object.keys(m).some(k => k !== "role" && k !== "content")) throw new HttpError(400, "bad message");
     const c = m.content;
-    if (typeof c === "string") { if (c.length > MAX_TEXT) throw new HttpError(400, "message too long"); continue; }
+    if (typeof c === "string") { if (c.length > (m.role === "user" ? MAX_SAY : MAX_TEXT)) throw new HttpError(400, "message too long"); continue; }
     if (!Array.isArray(c) || !c.length) throw new HttpError(400, "bad content");
     for (const b of c) {
       const t = b && b.type;
@@ -475,19 +486,38 @@ function validateMessages(messages) {
   }
   if (messages[0].role !== "user" || messages[messages.length - 1].role !== "user") throw new HttpError(400, "conversation must start and end with the user");
   const last = messages[messages.length - 1].content;
-  return typeof last === "string" || !last.some(b => b && b.type === "tool_result"); // true = a new turn
+  return typeof last === "string" || !last.some(b => b && b.type === "tool_result") || last.some(b => b && b.type === "text"); // true = a new turn (tool results with new text count as one)
+}
+
+/** Reserves micro-dollars for today; false if that would go over the limit. Atomic, so many calls at once can't overshoot. */
+async function reserve(db, key, micro, limit) {
+  if (micro > limit) return false;
+  const r = await db.prepare("INSERT INTO counts(scope,key,day,n) VALUES('usd',?1,?2,?3) ON CONFLICT(scope,key,day) DO UPDATE SET n=n+?3 WHERE counts.n+?3 <= ?4 RETURNING n")
+    .bind(key, today(), micro, limit).first();
+  return !!r;
+}
+const settle = (db, key, delta) => db.prepare("UPDATE counts SET n=n+?3 WHERE scope='usd' AND key=?1 AND day=?2").bind(key, today(), delta).run();
+
+/** Sends one message to the founder's phone (ALERT_URL, e.g. an ntfy.sh topic), at most once a day per kind. */
+async function alert(env, text) {
+  if (!env.ALERT_URL || !env.DB) return;
+  try { if (!(await bump(env.DB, "alert", text.slice(0, 40), 1))) return; await fetch(env.ALERT_URL, { method: "POST", body: text }); } catch {}
 }
 
 async function register(request, env, s) {
   let body; try { body = await request.json(); } catch { throw new HttpError(400, "bad body"); }
   const id = body && body.install_id;
   if (typeof id !== "string" || !INSTALL_RE.test(id)) throw new HttpError(400, "bad install id");
-  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  // Group IPv6 by /64 (one home or phone network), and store it hashed, never the raw address.
+  const rawIp = request.headers.get("cf-connecting-ip") || "unknown";
+  const ip = (await sign(env.APP_SECRET, rawIp.includes(":") ? rawIp.split(":").slice(0, 4).join(":") : rawIp)).slice(0, 32);
   if (!(await bump(env.DB, "register", ip, s.regPerIp))) throw new HttpError(429, "too many registrations today");
+  if (!(await bump(env.DB, "register", "all", s.globalRegs))) throw new HttpError(503, "busy, try again later");
   return json({ token: await sign(env.APP_SECRET, id), daily_turns: s.dailyTurns });
 }
 
-async function chat(request, env, s) {
+async function chat(request, env, s, ctx) {
+  if (!s.aiOn) throw new HttpError(503, "ai paused");
   const id = request.headers.get("x-install-id") || "";
   const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!INSTALL_RE.test(id) || !sameString(token, await sign(env.APP_SECRET, id))) throw new HttpError(401, "not registered");
@@ -497,11 +527,32 @@ async function chat(request, env, s) {
   const context = typeof body.context === "string" ? body.context : "";
   if (context.length > MAX_TEXT) throw new HttpError(400, "context too long");
   // Older app builds may echo thinking blocks back; drop them instead of rejecting the request.
-  if (/haiku/.test(s.model) && Array.isArray(body.messages)) for (const m of body.messages) if (m && Array.isArray(m.content)) m.content = m.content.filter(b => !(b && (b.type === "thinking" || b.type === "redacted_thinking")));
+  // The app says "log" for plain set logging (cheap model); anything else is the smart coach.
+  const model = body.mode === "log" ? s.logModel : s.model;
+  if (/haiku/.test(model) && Array.isArray(body.messages)) for (const m of body.messages) if (m && Array.isArray(m.content)) m.content = m.content.filter(b => !(b && (b.type === "thinking" || b.type === "redacted_thinking")));
   const newTurn = validateMessages(body.messages);
   body.messages = trimHistory(body.messages);
+  const coach = body.mode !== "log";
+  // The smart coach (the expensive model) has its own caps: turns per day, and every call counted (3 per turn allowed).
+  if (coach && newTurn && !(await bump(env.DB, "coach", id, s.coachDaily))) throw new HttpError(429, "daily limit reached");
+  if (coach && !(await bump(env.DB, "coachcalls", id, s.coachDaily * 3))) throw new HttpError(429, "daily limit reached");
   if (newTurn && !(await bump(env.DB, "turns", id, s.dailyTurns))) throw new HttpError(429, "daily limit reached");
+  // Every call counts too (tool follow-ups included), so crafted "follow-up" requests can't skip the daily limit.
+  // A normal turn needs at most 2-3 calls.
+  if (!(await bump(env.DB, "calls", id, s.dailyTurns * 3))) throw new HttpError(429, "daily limit reached");
   if (!(await bump(env.DB, "global", "all", s.globalDaily))) { console.warn("global daily cap reached"); throw new HttpError(503, "busy, try again later"); }
+  // Dollar budget: reserve the worst case for this call (every character a token, the longest reply), refund the difference after.
+  const maxOut = /haiku/.test(model) ? s.maxTokens : s.coachMaxTokens;
+  const [pin, pout] = usd(model);
+  const hold = Math.ceil((4000 + raw.length) * pin + maxOut * pout);
+  if (!(await reserve(env.DB, "all", hold, s.budget))) {
+    console.warn("daily budget reached");
+    const wait = alert(env, "Lift Log: today's AI budget is used up, so AI is paused until 7 pm Eastern (00:00 UTC). The app keeps working in simple mode.");
+    if (ctx && ctx.waitUntil) ctx.waitUntil(wait);
+    throw new HttpError(503, "busy, try again later");
+  }
+  if (!(await reserve(env.DB, id, hold, s.installBudget))) { await settle(env.DB, "all", -hold); throw new HttpError(429, "daily limit reached"); }
+  const refund = () => Promise.all([settle(env.DB, "all", -hold), settle(env.DB, id, -hold)]);
 
   const system = [{ type: "text", text: RULES, cache_control: { type: "ephemeral" } }];
   if (context) system.push({ type: "text", text: "Context from the app:\n" + context });
@@ -510,13 +561,18 @@ async function chat(request, env, s) {
     r = await fetch(ANTHROPIC_URL, {
       method: "POST",
       headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: s.model, max_tokens: /haiku/.test(s.model) ? s.maxTokens : Math.max(s.maxTokens, 2000), ...(/haiku/.test(s.model) ? { thinking: { type: "disabled" } } : {}), system, tools: TOOLS, messages: body.messages }),
+      body: JSON.stringify({ model, max_tokens: maxOut, ...(/haiku/.test(model) ? { thinking: { type: "disabled" } } : {}), system, tools: TOOLS, messages: body.messages }),
     });
-  } catch (e) { console.warn("upstream error"); throw new HttpError(502, "ai unavailable"); }
-  if (r.status !== 200) { let detail = ""; try { detail = (await r.text()).slice(0, 300); } catch {} console.warn("upstream status " + r.status + " " + detail); throw new HttpError(502, "ai unavailable"); }
+  } catch (e) { await refund(); console.warn("upstream error"); throw new HttpError(502, "ai unavailable"); }
+  if (r.status !== 200) { await refund(); console.warn("upstream status " + r.status); throw new HttpError(502, "ai unavailable"); }
   const data = await r.json();
+  // Settle the reservation to what Anthropic actually charged (cache writes 1.25×, cache reads 0.1×).
+  const u = data.usage || {};
+  const cost = Math.ceil(((u.input_tokens || 0) + 1.25 * (u.cache_creation_input_tokens || 0) + 0.1 * (u.cache_read_input_tokens || 0)) * pin + (u.output_tokens || 0) * pout);
+  const done = Promise.all([settle(env.DB, "all", cost - hold), settle(env.DB, id, cost - hold)]);
+  if (ctx && ctx.waitUntil) ctx.waitUntil(done); else await done;
   // The app only needs text and tool calls; never pass thinking blocks back to it.
-  const keep = /haiku/.test(s.model) ? ["text", "tool_use"] : ["text", "tool_use", "thinking", "redacted_thinking"];
+  const keep = /haiku/.test(model) ? ["text", "tool_use"] : ["text", "tool_use", "thinking", "redacted_thinking"];
   let content = (data.content || []).filter(b => b && keep.includes(b.type));
   // Without its thinking step the model sometimes reasons in plain text first; the person should only see the final part.
   content = content.map(b => b.type === "text" ? { ...b, text: dropReasoning(b.text) } : b);
@@ -545,8 +601,7 @@ export default {
     const url = new URL(request.url);
     try {
       if (url.pathname === "/healthz") return json({ ok: true });
-      if (!env.ANTHROPIC_API_KEY || !env.APP_SECRET || env.APP_SECRET.length < 32) return fail(500, "server not configured: set ANTHROPIC_API_KEY and APP_SECRET (32+ characters)");
-      if (!env.DB) return fail(500, "server not configured: add the D1 binding named DB");
+      if (!env.ANTHROPIC_API_KEY || !env.APP_SECRET || env.APP_SECRET.length < 32 || !env.DB) { console.warn("server not configured: needs ANTHROPIC_API_KEY, APP_SECRET (32+ characters) and the D1 binding DB"); return fail(500, "unavailable"); }
       if (request.method !== "POST") return fail(405, "method not allowed");
       const s = settings(env);
       if (Math.random() < 0.01 && ctx && ctx.waitUntil) {
@@ -554,7 +609,7 @@ export default {
         ctx.waitUntil(env.DB.prepare("DELETE FROM counts WHERE day < ?1").bind(weekAgo).run());
       }
       if (url.pathname === "/v1/register") return await register(request, env, s);
-      if (url.pathname === "/v1/chat") return await chat(request, env, s);
+      if (url.pathname === "/v1/chat") return await chat(request, env, s, ctx);
       return fail(404, "not found");
     } catch (e) {
       if (e instanceof HttpError) return fail(e.status, e.message);
