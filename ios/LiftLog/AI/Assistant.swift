@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import Security
 
-/// Sends what the person said to the Lift Log server (which talks to Claude),
+/// Sends what the person said to the GymTalk server (which talks to Claude),
 /// runs Claude's tool calls against the local store, and returns the reply.
 /// Falls back to the offline reader when there is no connection.
 @MainActor
@@ -32,7 +32,7 @@ final class Assistant {
         if let t = pendingText { pendingText = nil; Task { await send(t) } }
     }
 
-    /// The Lift Log server. Only https; if the build has none, smart features stay off (simple mode) rather than sending anywhere else.
+    /// The GymTalk server. Only https; if the build has none, smart features stay off (simple mode) rather than sending anywhere else.
     static let baseURL: URL? = {
         let s = Bundle.main.object(forInfoDictionaryKey: "LLApiBaseURL") as? String ?? ""
         guard s.hasPrefix("https://"), let u = URL(string: s) else { return nil }
@@ -82,7 +82,7 @@ final class Assistant {
         } else if coach && !pro.coachAllowed(finishedWorkouts: finished) {
             // Free plan: questions get the simple on-phone answer (last time, targets); Pro answers anything.
             answer = store.offlineReply(text)
-            upsell = "That's the simple answer. Lift Log Pro answers any question about your training and coaches your next workout."
+            upsell = "That's the simple answer. GymTalk Pro answers any question about your training and coaches your next workout."
         } else if !coach && !pro.logAllowed(finishedWorkouts: finished, activeWorkout: store.active?.id) {
             answer = store.offlineReply(text)
             upsell = "You've used today's free smart logging, so I used simple mode. Pro makes it unlimited."
