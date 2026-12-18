@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftData
+import UIKit
 
 /// All reads and writes of workouts go through here, so the UI, voice, Claude's
 /// tools and the offline reader behave the same way, with undo for every change.
@@ -15,6 +16,8 @@ final class LiftStore {
     private var turnOps: [Op] = []
     /// Exercise the person tapped to edit by voice ("it", "the first set" mean this one).
     var focus: String?
+    /// Which bottom tab is showing (0 Workout, 1 History, 2 Progress).
+    var selectedTab = 0
     /// Set when a workout is finished, to show the summary.
     var finished: Workout?
 
@@ -34,7 +37,26 @@ final class LiftStore {
     }
     func allEntries() -> [SetEntry] { (try? context.fetch(FetchDescriptor<SetEntry>())) ?? [] }
     func infos() -> [ExerciseInfo] { (try? context.fetch(FetchDescriptor<ExerciseInfo>())) ?? [] }
-    func info(_ name: String) -> ExerciseInfo? { infos().first { $0.name == name } }
+    func info(_ name: String) -> ExerciseInfo? { index().infos[name] }
+
+    /// One read of everything per screen update instead of one per card: sessions by exercise and exercise info by name.
+    /// Rebuilt after every save and at most a second later (so iCloud changes show up too).
+    struct Index { var rev: Int; var at: Date; var sessions: [String: [Session]]; var infos: [String: ExerciseInfo] }
+    @ObservationIgnored private var cachedIndex: Index?
+    func index() -> Index {
+        if let c = cachedIndex, c.rev == revision, Date.now.timeIntervalSince(c.at) < 1 { return c }
+        var by: [String: [Session]] = [:]
+        for w in workouts() {
+            var per: [String: [SetEntry]] = [:]
+            for e in w.sortedEntries { per[e.exercise, default: []].append(e) }
+            for (ex, es) in per { by[ex, default: []].append(Session(workout: w, entries: es)) }
+        }
+        for k in by.keys { by[k]?.sort { $0.date < $1.date } }
+        let inf = Dictionary(infos().map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+        let i = Index(rev: revision, at: .now, sessions: by, infos: inf)
+        cachedIndex = i
+        return i
+    }
 
     var active: Workout? { workouts().last { $0.end == nil } }
     var finishedWorkouts: [Workout] { workouts().filter { $0.end != nil && !($0.entries ?? []).isEmpty } }
@@ -64,12 +86,7 @@ final class LiftStore {
         var isLight: Bool { workout.isLight }
     }
 
-    func sessions(_ ex: String) -> [Session] {
-        workouts().compactMap { w in
-            let es = w.sortedEntries.filter { $0.exercise == ex }
-            return es.isEmpty ? nil : Session(workout: w, entries: es)
-        }.sorted { $0.date < $1.date }
-    }
+    func sessions(_ ex: String) -> [Session] { index().sessions[ex] ?? [] }
 
     func lastSession(_ ex: String, skip: Workout? = nil, regularOnly: Bool = false) -> Session? {
         sessions(ex).filter { $0.workout.id != skip?.id && (!regularOnly || !$0.isLight) }.last
@@ -80,21 +97,22 @@ final class LiftStore {
     /// For change messages: "warm-up 130 × 10 lb".
     static func short(_ e: SetEntry) -> String { (e.isWarmup ? "warm-up " : "") + setText(e) }
 
-    /// One set, short: "155 × 6 lb", "12 reps", "50 min · 10 km".
+    /// One set, short: "155 lb × 6", "12 reps", "50 min · 10 km".
     static func setText(_ e: SetEntry) -> String {
         if e.isCardio { return Progress.compact([e]) }
-        let base = e.weight.map { fmt($0) + " × " + (e.reps.map { "\($0)" } ?? "?") + " " + e.unit.rawValue } ?? (e.reps.map { "\($0) reps" } ?? text(e))
+        let base = e.weight.map { fmt($0) + " " + e.unit.rawValue + " × " + (e.reps.map { "\($0)" } ?? "?") } ?? (e.reps.map { "\($0) reps" } ?? text(e))
         return base + (e.setNumber == nil && e.sets > 1 ? " (\(e.sets) sets)" : "")
     }
 
     /// New work sets that beat last time's best: "▲ Bench press 155 × 6 lb: +5 lb vs last time. You beat it 💪".
-    func wins(_ ids: [UUID]) -> [String] {
-        var seen: Set<String> = [], out: [String] = []
+    struct Win { let exercise: String; let change: String; let now: String }
+    func wins(_ ids: [UUID]) -> [Win] {
+        var seen: Set<String> = [], out: [Win] = []
         for id in ids {
             guard let e = entry(id), !e.isWarmup, !seen.contains(e.exercise),
                   let p = lastSession(e.exercise, skip: e.workout, regularOnly: true) else { continue }
             let c = Progress.compare([e], p.entries)
-            if c.hasPrefix("+") { seen.insert(e.exercise); out.append("▲ \(e.exercise) \(Self.setText(e)): \(c) vs last time. You beat it 💪") }
+            if c.hasPrefix("+") { seen.insert(e.exercise); out.append(Win(exercise: e.exercise, change: c, now: Self.setText(e))) }
         }
         return out
     }
@@ -170,17 +188,38 @@ final class LiftStore {
     }
 
     /// Saves logged items into the running workout and reports how they compare.
+    /// Sane ranges for every saved number. A set outside them is not saved, and the reply asks to say it again.
+    enum Limit { static let sets = 20, reps = 200; static let lb = 2000.0, kg = 1000.0, minutes = 600.0, distance = 300.0 }
+    nonisolated static func rangeProblem(_ it: LoggedItem) -> String? {
+        let u = it.unit ?? .lb
+        if let s = it.sets, s > Limit.sets || s < 0 { return "\(s) sets" }
+        if let r = it.reps, r > Limit.reps || r < 0 { return "\(r) reps" }
+        if let w = it.weight, w > (u == .kg ? Limit.kg : Limit.lb) || w < 0 { return fmt(w) + " " + u.rawValue }
+        if let m = it.minutes, m > Limit.minutes || m < 0 { return fmt(m) + " minutes" }
+        if let d = it.distance, d > Limit.distance || d < 0 { return fmt(d) + " " + (it.distanceUnit ?? "km") }
+        return nil
+    }
+
     func add(_ items: [LoggedItem], raw: String) -> [[String: Any]] {
         checkAutoFinish()
         let w = startWorkout()
         var saved: [SetEntry] = []
+        var rejected: [[String: Any]] = []
         for (i, it) in items.enumerated() {
             guard let spoken = it.exercise else { continue }
+            if let p = Self.rangeProblem(it) {
+                rejected.append(["exercise": spoken, "not_saved": "Not saved: \(p) looks wrong. Ask the user to say it again."]); continue
+            }
             let name: String
             if it.exactName { name = Exercises.exact(spoken, known: knownNames) }
             else if let r = resolve(spoken) { name = r.name } else { continue }
-            let isCardio = it.minutes != nil || it.distance != nil
-            if info(name) == nil { context.insert(ExerciseInfo(name: name, group: isCardio ? .cardio : (it.group ?? Exercises.defaultGroup(for: name)))) }
+            // Minutes only make it cardio when there's no lift in it ("bench 135 x 8, rest 2 minutes" stays a lift).
+            let isCardio = (it.minutes != nil || it.distance != nil) && it.weight == nil && it.reps == nil
+            if info(name) == nil {
+                let g = Exercises.defaultGroup(for: name)
+                context.insert(ExerciseInfo(name: name, group: isCardio && g == .other ? .cardio : (it.group ?? g)))
+                cachedIndex = nil
+            }
             let e = SetEntry(exercise: name, date: Date.now.addingTimeInterval(Double(i) * 0.001), isWarmup: it.isWarmup ?? false,
                              sets: it.setNumber != nil ? 1 : (it.sets ?? 1), reps: it.reps, weight: it.weight,
                              unit: it.weight == nil ? unit : (it.unit ?? unit), setNumber: it.setNumber)
@@ -196,14 +235,16 @@ final class LiftStore {
         save()
         var seen: [String] = []
         for e in saved where !seen.contains(e.exercise) { seen.append(e.exercise) }
-        return seen.map { ex in
+        return rejected + seen.map { ex in
             let t = target(ex, skip: w)
             let today = w.sortedEntries.filter { $0.exercise == ex }
             var r: [String: Any] = ["exercise": ex, "saved_now": Progress.summary(saved.filter { $0.exercise == ex }, words: true),
+                                    "saved_short": Progress.summary(saved.filter { $0.exercise == ex }),
                                     "today_so_far": Progress.summary(today, words: true), "light_day": w.isLight]
             if let reg = t.regular {
                 r["last_regular_time"] = ["date": day(reg.date), "sets": Progress.summary(reg.entries, words: true)]
-                let c = Progress.compare(today, reg.entries); r["change_vs_last_regular"] = c.isEmpty ? "same" : c
+                let work = today.filter { !$0.isWarmup }
+                let c = work.isEmpty ? "" : Progress.compare(work, reg.entries); r["change_vs_last_regular"] = c.isEmpty ? "same" : c
             }
             return r
         }
@@ -218,17 +259,17 @@ final class LiftStore {
         guard let e = entry(id) else { return nil }
         let before = Snapshot(e), beforeText = Self.short(e)
         turnOps.append(.edited(before))
-        if let weight { e.weight = weight > 0 ? weight : nil }
         if let u { e.unit = u }
-        if let reps { e.reps = reps > 0 ? reps : nil }
-        if let sets { e.sets = max(1, sets); e.setNumber = nil }
+        if let weight { e.weight = weight > 0 ? min(weight, e.unit == .kg ? Limit.kg : Limit.lb) : nil }
+        if let reps { e.reps = reps > 0 ? min(reps, Limit.reps) : nil }
+        if let sets { e.sets = min(Limit.sets, max(1, sets)); e.setNumber = nil }
         if let isWarmup { e.isWarmup = isWarmup }
-        if let minutes { e.minutes = minutes > 0 ? minutes : nil }
-        if let distance { e.distance = distance > 0 ? distance : nil; if distance > 0 { e.distanceUnit = distanceUnit == "mi" ? "mi" : (distanceUnit == "km" ? "km" : (e.distanceUnit ?? "km")) } }
+        if let minutes { e.minutes = minutes > 0 ? min(minutes, Limit.minutes) : nil }
+        if let distance { e.distance = distance > 0 ? min(distance, Limit.distance) : nil; if distance > 0 { e.distanceUnit = distanceUnit == "mi" ? "mi" : (distanceUnit == "km" ? "km" : (e.distanceUnit ?? "km")) } }
         if let exercise {
             if exact { e.exercise = Exercises.exact(exercise, known: knownNames) }
             else if let r = resolve(exercise) { e.exercise = r.name }
-            if info(e.exercise) == nil { context.insert(ExerciseInfo(name: e.exercise, group: Exercises.defaultGroup(for: e.exercise))) }
+            if info(e.exercise) == nil { context.insert(ExerciseInfo(name: e.exercise, group: Exercises.defaultGroup(for: e.exercise))); cachedIndex = nil }
         }
         lastTouched = id
         save()
@@ -342,6 +383,10 @@ final class LiftStore {
     func runTool(_ name: String, _ input: [String: Any]) -> Any {
         func int(_ v: Any?) -> Int? { (v as? NSNumber)?.intValue ?? (v as? String).flatMap(Int.init) }
         func dbl(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue ?? (v as? String).flatMap(Double.init) }
+        // With the phone locked (Siri), logging and questions work, but nobody can change or delete your sets.
+        if !UIApplication.shared.isProtectedDataAvailable, ["edit_last", "delete_last", "edit_set", "delete_set", "undo_last_turn"].contains(name) {
+            return ["ok": false, "reason": "The phone is locked. Unlock it to change or delete sets."]
+        }
         switch name {
         case "log_sets":
             let items = (input["items"] as? [[String: Any]] ?? []).map { d in
@@ -456,10 +501,22 @@ final class LiftStore {
         if RX.test("\\blight (day|week|workout|session)\\b", low), !RX.test("\\d", low) { setLight(true); return "Marked today as a light day. Your targets won't change." }
         if RX.test("^\\s*(finish|end|done|stop)( (my |the )?workout)?\\s*$", low) { return finish() != nil ? "Workout saved." : "No workout running." }
         if RX.test("^\\s*start( (a |my )?workout)?\\s*$", low) { startWorkout(); return "Workout started. Tell me your first set." }
+        // "another one", "one more", "same again": repeat the last set.
+        if RX.test("^\\s*(another( one| set)?|one more( set)?|same (again|as before|set)|again|repeat( that)?|do it again)\\s*[.!]?\\s*$", low) {
+            guard let id = latestID(), let e = entry(id) else { return "Say the exercise and the set first, like “bench press, 10 reps at 135”." }
+            var it = LoggedItem(exercise: e.exercise, isWarmup: e.isWarmup, sets: 1, reps: e.reps, weight: e.weight, unit: e.unit)
+            it.exactName = true; it.minutes = e.minutes; it.distance = e.distance; it.distanceUnit = e.distanceUnit
+            _ = add([it], raw: text)
+            guard let n = lastTouched.flatMap({ entry($0) }) else { return "Saved." }
+            return "✓ \(n.exercise): " + (n.isWarmup ? "warm-up " : "") + Self.setText(n) + "."
+        }
         let items = OfflineParser.parse(text, defaultUnit: unit) { [weak self] in self?.resolve($0)?.name }.filter { $0.hasData && $0.exercise != nil }
         if !items.isEmpty, RX.test("\\d", low) {
             return add(items, raw: text).map { r in
-                var s = "✓ \(r["exercise"] as? String ?? ""): \(r["saved_now"] as? String ?? "")."
+                if let bad = r["not_saved"] as? String {
+                    return "Didn’t save \(r["exercise"] as? String ?? "that"): " + bad.replacingOccurrences(of: "Not saved: ", with: "").replacingOccurrences(of: " Ask the user to say it again.", with: "") + " Say it again?"
+                }
+                var s = "✓ \(r["exercise"] as? String ?? ""): \(r["saved_short"] as? String ?? "")."
                 if let c = r["change_vs_last_regular"] as? String, c != "same" { s += " \(c) vs last time." }
                 return s
             }.joined(separator: " ")

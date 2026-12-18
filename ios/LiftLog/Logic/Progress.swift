@@ -18,7 +18,13 @@ extension SetLike {
 }
 extension SetEntry: SetLike {}
 
-struct OneSet: Equatable { var weight: Double?; var reps: Int?; var warm: Bool }
+struct OneSet: Equatable { var weight: Double?; var reps: Int?; var warm: Bool; var unit: WeightUnit = .lb }
+
+/// kg ↔ lb, rounded to the nearest 0.5, so 70 kg and 155 lb compare fairly.
+func convert(_ w: Double, from: WeightUnit, to: WeightUnit) -> Double {
+    guard from != to, w != 0 else { return w }
+    return ((to == .lb ? w * 2.20462 : w / 2.20462) * 2).rounded() / 2
+}
 
 func fmt(_ d: Double) -> String {
     d.rounded() == d ? String(Int(d)) : String(format: "%.1f", d)
@@ -43,14 +49,14 @@ enum Progress {
     /// "50 min · 10 km" (short) or "50 minutes, 10 km (12 km/h)" (words).
     static func cardioText(_ t: Cardio, words: Bool, withPace: Bool = true) -> String {
         var a: [String] = []
-        if t.min > 0 { a.append(fmt(t.min) + (words ? " minutes" : " min")) }
+        if t.min > 0 { a.append(fmt(t.min) + (words ? (t.min == 1 ? " minute" : " minutes") : " min")) }
         if t.dist > 0 { a.append(fmt(t.dist) + " " + t.unit) }
         let p = withPace ? pace(t) : ""
         return a.joined(separator: words ? ", " : " · ") + (p.isEmpty ? "" : (words ? " (\(p))" : " · \(p)"))
     }
 
     static func expand(_ es: [SetLike]) -> [OneSet] {
-        es.flatMap { e in Array(repeating: OneSet(weight: e.weight, reps: e.reps, warm: e.isWarmup), count: e.setCount) }
+        es.flatMap { e in Array(repeating: OneSet(weight: e.weight, reps: e.reps, warm: e.isWarmup, unit: e.unit), count: e.setCount) }
     }
     static func unit(_ es: [SetLike]) -> WeightUnit { es.first(where: { $0.weight != nil })?.unit ?? es.first?.unit ?? .lb }
     static func work(_ es: [SetLike]) -> [SetLike] { let w = es.filter { !$0.isWarmup }; return w.isEmpty ? es : w }
@@ -63,18 +69,18 @@ enum Progress {
         let u = unit(es).rawValue
         let s = expand(es), n = s.count
         let L = (label.isEmpty ? "" : label + " ") + "set" + (n > 1 ? "s" : "")
-        let same = s.allSatisfy { $0 == OneSet(weight: s[0].weight, reps: s[0].reps, warm: $0.warm) }
+        let same = s.allSatisfy { $0 == OneSet(weight: s[0].weight, reps: s[0].reps, warm: $0.warm, unit: s[0].unit) }
         if words {
             if same {
                 return "\(n) \(L)" + (s[0].reps.map { " of \($0)" } ?? "") + (s[0].weight.map { " at \(fmt($0)) \(u)" } ?? " at bodyweight")
             }
             return "\(n) \(L) at " + list(s.map { ($0.weight.map(fmt) ?? "bodyweight") + ($0.reps.map { " (×\($0))" } ?? "") }) + (s.contains { $0.weight != nil } ? " \(u)" : "")
         }
-        if same {
-            if let r = s[0].reps { return "\(n) × \(r)" + (s[0].weight.map { " @ \(fmt($0)) \(u)" } ?? " · BW") }
-            return "\(n) set\(n > 1 ? "s" : "")" + (s[0].weight.map { " @ \(fmt($0)) \(u)" } ?? " · BW")
-        }
-        return s.map { ($0.weight.map(fmt) ?? "BW") + ($0.reps.map { "×\($0)" } ?? "") }.joined(separator: ", ") + (s.contains { $0.weight != nil } ? " \(u)" : "")
+        // One format everywhere: "155 lb × 6", with the number of sets after it.
+        func one(_ x: OneSet) -> String { (x.weight.map { fmt($0) + " \(u)" } ?? "BW") + (x.reps.map { " × \($0)" } ?? "") }
+        let label = label.isEmpty ? "" : label + " "
+        if same { return one(s[0]) + (n > 1 ? " (\(n) \(label)sets)" : (label.isEmpty ? "" : " (\(label.trimmingCharacters(in: .whitespaces)))")) }
+        return s.map(one).joined(separator: ", ")
     }
 
     /// "2 warm-up sets at 45 lb, then 3 work sets of 12 at 125 lb" (words) or "3 × 12 @ 125 lb + 2 warm-ups".
@@ -86,7 +92,7 @@ enum Progress {
                 .compactMap { $0 }.joined(separator: " ")
         }
         let t = top(es)
-        if t.weight > 0 { return fmt(t.weight) + " × " + (t.maxReps.map { "\($0)" } ?? "?") + " " + t.unit.rawValue }
+        if t.weight > 0 { return fmt(t.weight) + " " + t.unit.rawValue + " × " + (t.maxReps.map { "\($0)" } ?? "?") }
         return t.maxReps.map { "\($0) reps" } ?? ""
     }
 
@@ -105,18 +111,20 @@ enum Progress {
 
     struct Top { var weight: Double; var count: Int; var minReps: Int?; var maxReps: Int?; var unit: WeightUnit }
 
-    static func top(_ es: [SetLike]) -> Top {
-        let w = work(es), s = expand(w)
+    /// Heaviest work set (in `target` units if given, else the session's own unit).
+    static func top(_ es: [SetLike], in target: WeightUnit? = nil) -> Top {
+        let w = work(es), u = target ?? unit(w)
+        let s = expand(w).map { x -> OneSet in var y = x; y.weight = x.weight.map { convert($0, from: x.unit, to: u) }; return y }
         let W = s.map { $0.weight ?? 0 }.max() ?? 0
         let rs = s.filter { ($0.weight ?? 0) == W }.compactMap { $0.reps }
-        return Top(weight: W, count: s.count, minReps: rs.min(), maxReps: rs.max(), unit: unit(w))
+        return Top(weight: W, count: s.count, minReps: rs.min(), maxReps: rs.max(), unit: u)
     }
 
     /// One line: "3 sets · 130×12 lb".
     static func compact(_ es: [SetLike]) -> String {
         if isCardio(es) { return cardioText(cardio(es), words: false, withPace: false) }
         let t = top(es)
-        let best = t.weight > 0 ? fmt(t.weight) + (t.maxReps.map { "×\($0)" } ?? "") + " \(t.unit.rawValue)" : (t.maxReps.map { "\($0) reps" } ?? "BW")
+        let best = t.weight > 0 ? fmt(t.weight) + " \(t.unit.rawValue)" + (t.maxReps.map { " × \($0)" } ?? "") : (t.maxReps.map { "\($0) reps" } ?? "BW")
         return "\(t.count) set\(t.count > 1 ? "s" : "") · \(best)"
     }
 
@@ -144,8 +152,10 @@ enum Progress {
             return t.minReps.map { "Stay at \(W) \(u), aim for \($0 + 1) reps." } ?? "Stay at \(W) \(u), add a rep per set."
         case .auto:
             guard let r = t.minReps else { return "Try \(up) \(u), or stay at \(W) and add a rep." }
-            if r >= topReps { return "You hit \(r) reps, so try \(up) \(u) for \(lowReps)+." }
-            return "Stay at \(W) \(u), aim for \(r + 1) reps. Add weight at \(topReps)."
+            // Rep range follows how you train this lift: heavy (≤6), middle (7–9) or higher reps (10+).
+            let (lo, hi) = r <= 6 ? (4, 6) : r <= 9 ? (6, 10) : (lowReps, topReps)
+            if r >= hi { return "You hit \(r) reps, so try \(up) \(u) for \(lo)+." }
+            return "Stay at \(W) \(u), aim for \(r + 1) reps. Add weight at \(hi)."
         }
     }
 
@@ -161,7 +171,7 @@ enum Progress {
             if a.min > 0, b.min > 0 { let d = a.min - b.min; return d == 0 ? "" : (d > 0 ? "+" : "−") + fmt(abs(d)) + " min" }
             return ""
         }
-        let a = top(now), b = top(prev)
+        let a = top(now), b = top(prev, in: top(now).unit)
         var o: [String] = []
         if a.weight > 0, b.weight > 0, a.weight != b.weight {
             let d = a.weight - b.weight
