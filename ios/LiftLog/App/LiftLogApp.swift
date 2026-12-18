@@ -96,7 +96,7 @@ struct AIConsentView: View {
         VStack(alignment: .leading, spacing: 16) {
             Image(systemName: "waveform.and.mic").font(.largeTitle).foregroundStyle(Color.okGreen)
             Text("Smart voice uses AI").font(.title2.weight(.bold))
-            Text("To understand what you say and answer questions like “what did I do last time?”, Lift Log sends your words, and the workout history needed to answer (exercises, sets, weights, dates), to our server and to Anthropic's Claude AI.")
+            Text("To understand what you say and answer questions like “what did I do last time?”, GymTalk sends your words, and the workout history needed to answer (exercises, sets, weights, dates), to our server and to Anthropic's Claude AI.")
             Text("Nothing is stored on our server, and no name or account is sent. You can change this any time in Settings → Voice.")
                 .font(.subheadline).foregroundStyle(.secondary)
             Spacer()
@@ -115,8 +115,8 @@ struct StorageRecoveryView: View {
     var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "externaldrive.badge.exclamationmark").font(.system(size: 48)).foregroundStyle(.orange)
-            Text("Lift Log couldn't open your workouts").font(.title2.weight(.bold)).multilineTextAlignment(.center)
-            Text("Your data hasn't been deleted. It's still on this iPhone and in iCloud. Please update Lift Log from the App Store or TestFlight, then open it again. Weekly backups are in the Files app: On My iPhone › Lift Log.")
+            Text("GymTalk couldn't open your workouts").font(.title2.weight(.bold)).multilineTextAlignment(.center)
+            Text("Your data hasn't been deleted. It's still on this iPhone and in iCloud. Please update GymTalk from the App Store or TestFlight, then open it again. Weekly backups are in the Files app: On My iPhone › GymTalk.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
             Text(detail).font(.caption2).foregroundStyle(.tertiary).multilineTextAlignment(.center)
         }
@@ -124,19 +124,19 @@ struct StorageRecoveryView: View {
     }
 }
 
-/// Saves a backup file once a week to Files › On My iPhone › Lift Log, and keeps the last 4.
+/// Saves a backup file once a week to Files › On My iPhone › GymTalk, and keeps the last 4.
 @MainActor
 enum AutoBackup {
     static func runIfDue(_ store: LiftStore) {
         let last = UserDefaults.standard.object(forKey: "lastAutoBackup") as? Date ?? .distantPast
         guard Date.now.timeIntervalSince(last) > 7 * 86400, !store.allEntries().isEmpty,
               let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-        let name = "Lift Log backup " + Date.now.formatted(.iso8601.year().month().day()) + ".json"
+        let name = "GymTalk backup " + Date.now.formatted(.iso8601.year().month().day()) + ".json"
         do {
             try Backup.export(store).write(to: dir.appendingPathComponent(name), atomically: true, encoding: .utf8)
             UserDefaults.standard.set(Date.now, forKey: "lastAutoBackup")
             let old = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
-            let backups = old.filter { $0.lastPathComponent.hasPrefix("Lift Log backup ") }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+            let backups = old.filter { $0.lastPathComponent.hasPrefix("GymTalk backup ") || $0.lastPathComponent.hasPrefix("Lift Log backup ") }.sorted { $0.lastPathComponent.suffix(15) > $1.lastPathComponent.suffix(15) }  // newest date first (the name ends in yyyy-mm-dd.json)
             for f in backups.dropFirst(4) { try? FileManager.default.removeItem(at: f) }
         } catch { }
     }

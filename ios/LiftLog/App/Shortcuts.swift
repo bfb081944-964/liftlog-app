@@ -1,7 +1,7 @@
 import AppIntents
 import Foundation
 
-/// Siri asks "What did you do?", you answer, and Lift Log logs it in the background and Siri says the reply.
+/// Siri asks "What did you do?", you answer, and GymTalk logs it in the background and Siri says the reply.
 /// Works with the phone locked in a pocket; nothing opens on screen.
 struct TellLiftLogIntent: AppIntent {
     static let title: LocalizedStringResource = "Log a set"
@@ -18,7 +18,7 @@ struct TellLiftLogIntent: AppIntent {
         let m = AppModel.shared
         // Hands-free with Siri is part of Pro (free during the first 5 workouts).
         if !m.pro.unlocked(finishedWorkouts: m.store.finishedWorkouts.count) {
-            let line = "Logging with Siri is part of Lift Log Pro. Open Lift Log to log this set."
+            let line = "Logging with Siri is part of GymTalk Pro. Open GymTalk to log this set."
             return .result(value: line, dialog: "\(line)")
         }
         await a.send(request, quiet: true)   // Siri says the answer itself
