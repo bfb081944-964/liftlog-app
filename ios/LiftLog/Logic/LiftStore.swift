@@ -157,6 +157,7 @@ final class LiftStore {
         save()
     }
     func undoLast() -> Int { let n = lastOps.count; undo(lastOps); lastOps = []; return n }
+    func clearUndo() { lastOps = []; turnOps = [] }
 
     func entry(_ id: UUID) -> SetEntry? { allEntries().first { $0.id == id } }
 
@@ -244,7 +245,7 @@ final class LiftStore {
             if let reg = t.regular {
                 r["last_regular_time"] = ["date": day(reg.date), "sets": Progress.summary(reg.entries, words: true)]
                 let work = today.filter { !$0.isWarmup }
-                let c = work.isEmpty ? "" : Progress.compare(work, reg.entries); r["change_vs_last_regular"] = c.isEmpty ? "same" : c
+                let c = work.isEmpty || w.isLight ? "" : Progress.compare(work, reg.entries); r["change_vs_last_regular"] = c.isEmpty ? "same" : c
             }
             return r
         }
@@ -497,7 +498,14 @@ final class LiftStore {
             text = f + " " + text
         }
         let low = text.lowercased()
-        if RX.test("^\\s*(undo|that was wrong|delete that|scratch that)", low) { return undoLast() > 0 ? "Undone." : "Nothing to undo." }
+        if RX.test("^\\s*(undo|that was wrong|delete that|scratch that)", low) {
+            if !UIApplication.shared.isProtectedDataAvailable { return "The phone is locked. Unlock it to undo or delete sets." }
+            return undoLast() > 0 ? "Undone." : "Nothing to undo."
+        }
+        // Simple mode can't change sets by voice; never log a correction or a question as a new exercise.
+        if RX.test("^\\s*(?:(change|make (it|that|this)|actually|instead|fix|edit|update)\\b|no[, ]|not )", low) {
+            return "Simple mode can't do that by voice. Tap a set to change it, or turn on Smart voice in Settings."
+        }
         if RX.test("\\blight (day|week|workout|session)\\b", low), !RX.test("\\d", low) { setLight(true); return "Marked today as a light day. Your targets won't change." }
         if RX.test("^\\s*(finish|end|done|stop)( (my |the )?workout)?\\s*$", low) { return finish() != nil ? "Workout saved." : "No workout running." }
         if RX.test("^\\s*start( (a |my )?workout)?\\s*$", low) { startWorkout(); return "Workout started. Tell me your first set." }
@@ -510,8 +518,17 @@ final class LiftStore {
             guard let n = lastTouched.flatMap({ entry($0) }) else { return "Saved." }
             return "✓ \(n.exercise): " + (n.isWarmup ? "warm-up " : "") + Self.setText(n) + "."
         }
-        let items = OfflineParser.parse(text, defaultUnit: unit) { [weak self] in self?.resolve($0)?.name }.filter { $0.hasData && $0.exercise != nil }
-        if !items.isEmpty, RX.test("\\d", low) {
+        // Only exercises Lift Log knows (its library or yours), so a misheard word never becomes a new exercise.
+        let items = OfflineParser.parse(text, defaultUnit: unit) { [weak self] raw in
+            guard let r = self?.resolve(raw), r.known else { return nil }
+            return r.name
+        }.filter { $0.hasData && $0.exercise != nil }
+        // A question is answered below, never logged ("should I do 150 for 6 on bench today?").
+        let asking = Self.isQuestion(text) || RX.test("^\\s*(should|could|can|what|how|when|why|which)\\b", low)
+        if !asking, items.isEmpty, RX.test("\\d", low) {
+            return "I didn't catch the exercise. Say it like “bench press, 10 reps at 135”."
+        }
+        if !asking, !items.isEmpty, RX.test("\\d", low) {
             return add(items, raw: text).map { r in
                 if let bad = r["not_saved"] as? String {
                     return "Didn’t save \(r["exercise"] as? String ?? "that"): " + bad.replacingOccurrences(of: "Not saved: ", with: "").replacingOccurrences(of: " Ask the user to say it again.", with: "") + " Say it again?"

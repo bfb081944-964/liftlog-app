@@ -23,6 +23,10 @@ extension LiftStore {
         }
         // Every piece must be a known exercise with a clear amount: reps, or minutes / distance for cardio.
         guard !items.isEmpty, items.allSatisfy({ $0.exercise != nil && ($0.reps != nil || $0.minutes != nil || $0.distance != nil) }) else { return nil }
+        // "lateral raises 8 x 12" with no weight said, on a lift you do with weight: 8 lb or 8 sets? Let the AI decide.
+        for it in items where it.weight == nil && it.sets != nil && it.minutes == nil && it.distance == nil {
+            if let ex = it.exercise, sessions(ex).contains(where: { s in s.entries.contains { ($0.weight ?? 0) > 0 } }) { return nil }
+        }
         // Every number said must have been used, so nothing is silently dropped.
         var t = " " + low + " "
         for (w, n) in OfflineParser.numberWords { t = RX.replace("\\b\(w)\\b", in: t, with: String(n)) }

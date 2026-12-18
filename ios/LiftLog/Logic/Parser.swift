@@ -67,6 +67,8 @@ enum OfflineParser {
         if it.reps == nil, let m = RX.match("(\\d+)\\s*(reps?|repetitions?|times)\\b", t) { it.reps = Int(m[1]); cut(m[0]) }
         if it.weight == nil, it.reps == nil, let m = RX.match("(\\d+(?:\\.\\d+)?)\\s*for\\s*(\\d+)\\b", t) { it.weight = Double(m[1]); it.reps = Int(m[2]); cut(m[0]) }
         if it.weight == nil, let m = RX.match("\\b(?:at|with)\\s*(\\d+(?:\\.\\d+)?)", t) { it.weight = Double(m[1]); cut(m[0]) }
+        // "315 pounds for 5", "140 kg for 5": the number after "for" is reps.
+        if it.reps == nil, let m = RX.match("\\bfor\\s*(\\d+)\\b", t) { it.reps = Int(m[1]); cut(m[0]) }
         for n in RX.all("\\d+(?:\\.\\d+)?", t) {
             let v = Double(n) ?? 0
             if it.weight == nil, v >= 20 { it.weight = v }

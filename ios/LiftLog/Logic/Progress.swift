@@ -37,10 +37,16 @@ enum Progress {
 
     struct Cardio { var min: Double; var dist: Double; var unit: String }
     static func isCardio(_ es: [SetLike]) -> Bool { es.contains { $0.minutes != nil || $0.distance != nil } }
-    static func cardio(_ es: [SetLike]) -> Cardio {
+    /// Totals in one unit: miles and km are converted to the first unit used, never added as-is.
+    static func cardio(_ es: [SetLike], in target: String? = nil) -> Cardio {
         let c = es.filter { $0.minutes != nil || $0.distance != nil }
-        return Cardio(min: c.reduce(0) { $0 + ($1.minutes ?? 0) }, dist: c.reduce(0) { $0 + ($1.distance ?? 0) },
-                      unit: c.compactMap { $0.distanceUnit }.first ?? "km")
+        let u = target ?? c.compactMap { $0.distanceUnit }.first ?? "km"
+        let dist = c.reduce(0.0) { sum, e in
+            guard let d = e.distance else { return sum }
+            let from = e.distanceUnit ?? "km"
+            return sum + (from == u ? d : (u == "mi" ? d / 1.60934 : d * 1.60934))
+        }
+        return Cardio(min: c.reduce(0) { $0 + ($1.minutes ?? 0) }, dist: (dist * 10).rounded() / 10, unit: u)
     }
     static func pace(_ t: Cardio) -> String {
         guard t.min > 0, t.dist > 0 else { return "" }
@@ -162,7 +168,7 @@ enum Progress {
     /// "+5 lb", "+2 reps", "" when nothing went up or down.
     static func compare(_ now: [SetLike], _ prev: [SetLike]) -> String {
         if isCardio(now) || isCardio(prev) {
-            let a = cardio(now), b = cardio(prev)
+            let a = cardio(now), b = cardio(prev, in: cardio(now).unit)
             if a.dist > 0, b.dist > 0, a.min > 0, b.min > 0, a.dist == b.dist {
                 let d = b.min - a.min
                 return d == 0 ? "" : (d > 0 ? "+" : "−") + fmt(abs(d)) + " min " + (d > 0 ? "faster" : "slower")
@@ -177,7 +183,8 @@ enum Progress {
             let d = a.weight - b.weight
             o.append((d > 0 ? "+" : "−") + fmt(abs(d)) + " " + a.unit.rawValue)
         }
-        if a.weight == b.weight, let x = a.minReps, let y = b.minReps, x != y {
+        // Same top weight: compare the best set's reps (what the live reply and "new best" use too).
+        if a.weight == b.weight, let x = a.maxReps, let y = b.maxReps, x != y {
             let d = x - y
             o.append((d > 0 ? "+" : "−") + "\(abs(d)) rep" + (abs(d) > 1 ? "s" : ""))
         }
