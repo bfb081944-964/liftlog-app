@@ -101,7 +101,7 @@ struct TalkBar: View {
                 .accessibilityLabel(voice.isListening ? "Cancel, don't send" : typing ? "Close keyboard" : "Type instead")
             }
             if voice.state == .denied {
-                Text("Turn on Microphone and Speech Recognition for Lift Log in Settings, or tap the keyboard to type.")
+                Text("Turn on Microphone and Speech Recognition for GymTalk in Settings, or tap the keyboard to type.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }

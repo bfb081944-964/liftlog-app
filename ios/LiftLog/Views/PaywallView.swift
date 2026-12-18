@@ -12,7 +12,7 @@ struct PaywallView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     Image(systemName: "dumbbell.fill").font(.system(size: 40)).foregroundStyle(Color.okGreen)
                     Text("Get stronger every workout").font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
-                    Text("Lift Log Pro").foregroundStyle(.secondary)
+                    Text("GymTalk Pro").foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 14) {
                         row("bubble.left.and.text.bubble.right", "Your coach knows every lift", "Ask anything: “what should I do on bench today?”, “how's my squat going?”")
                         row("chart.line.uptrend.xyaxis", "See your strength climb", "The Report and a chart for every lift.")
@@ -26,7 +26,7 @@ struct PaywallView: View {
                             .font(.title3.weight(.semibold)).frame(maxWidth: .infinity).frame(height: 56)
                     }
                     .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 14)).disabled(pro.busy)
-                    Text("Lift Log Pro, 1 year, \(pro.price). Renews every year until you cancel. Cancel any time in Settings › your name › Subscriptions, at least 24 hours before it renews.")
+                    Text("GymTalk Pro, 1 year, \(pro.price). Renews every year until you cancel. Cancel any time in Settings › your name › Subscriptions, at least 24 hours before it renews.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 16) {
                         Button("Restore") { Task { await pro.restore() } }

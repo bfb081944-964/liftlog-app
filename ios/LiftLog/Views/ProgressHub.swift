@@ -231,7 +231,7 @@ struct ReportSection: View {
     }
 
     private func shareText(_ s: LiftStore.Stats, _ bests: [LiftStore.Best]) -> String {
-        var o = ["Lift Log, last \(label):", plural(s.workouts, "workout") + ", \(s.sets) work sets, " + LiftStore.hm(s.time) + " in the gym."]
+        var o = ["GymTalk, last \(label):", plural(s.workouts, "workout") + ", \(s.sets) work sets, " + LiftStore.hm(s.time) + " in the gym."]
         if s.beat.n > 0 { o.append("Beat last time on \(s.beat.b) of \(s.beat.n) exercises.") }
         if s.cardioSessions > 0 { o.append("Cardio: " + Progress.cardioText(s.cardio, words: false) + ".") }
         if !bests.isEmpty { o.append("New bests: " + bests.prefix(5).map { "\($0.exercise) \($0.text)" }.joined(separator: ", ") + ".") }

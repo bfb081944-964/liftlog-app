@@ -137,7 +137,7 @@ struct WorkoutView: View {
         }
         // Teach the whole loop in place until someone has a few workouts (HIG: teach in context, no intro screens).
         if done.count < 3 || showHow { howItWorks(hasHistory: !done.isEmpty) }
-        // Apple's standard Siri tip, until dismissed: "Hey Siri, log a set in Lift Log".
+        // Apple's standard Siri tip, until dismissed: "Hey Siri, log a set in GymTalk".
         SiriTipView(intent: TellLiftLogIntent(), isVisible: $showSiriTip).padding(.top, 4)
         if done.count >= 3 {
             // Experienced users can still find the steps again.
@@ -170,7 +170,7 @@ struct WorkoutView: View {
                 if hasHistory { Task { await assistant.send(askEx) } }
                 else { assistant.show("After your first workout, I'll answer this with your sets and weights from last time, so you know what to add next.", heard: askEx) }
             }
-            (Text("Hands busy? ").foregroundStyle(Color.okGreen).fontWeight(.semibold) + Text("Say “Hey Siri, log a set in Lift Log”. It answers out loud.").foregroundStyle(.secondary))
+            (Text("Hands busy? ").foregroundStyle(Color.okGreen).fontWeight(.semibold) + Text("Say “Hey Siri, log a set in GymTalk”. It answers out loud.").foregroundStyle(.secondary))
                 .font(.footnote)
                 .padding(.horizontal, 16).padding(.top, 2)
             (Text("Then beat it: ").foregroundStyle(Color.okGreen).fontWeight(.semibold) + Text("add a rep, a little weight, or a bit more distance.").foregroundStyle(.secondary))

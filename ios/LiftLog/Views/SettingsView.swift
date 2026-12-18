@@ -48,19 +48,19 @@ struct SettingsView: View {
                 } header: { Text("Voice") } footer: {
                     Text((handsFree ? "One tap: the app listens by itself. Less accurate than the iPhone keyboard's mic."
                                     : "The green mic opens the iPhone keyboard so you can use its mic, the most accurate. Turn on for one-tap listening.")
-                         + " Lift Log can read its answers out loud so you don't need to look at your phone."
+                         + " GymTalk can read its answers out loud so you don't need to look at your phone."
                          + (aiConsent == "yes" ? " Smart voice sends what you say, and the workout history needed to answer, to Anthropic's Claude AI." : " Smart voice is off: simple mode understands plain sets like “bench 3 sets of 10 at 135”."))
                 }
                 Section {
-                    Text("Say “Hey Siri, log a set in Lift Log”, then tell it your set. It's logged and Siri answers out loud, even with your phone in your pocket.")
+                    Text("Say “Hey Siri, log a set in GymTalk”, then tell it your set. It's logged and Siri answers out loud, even with your phone in your pocket.")
                     ShortcutsLink()
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Back Tap: tap the back of your iPhone twice and just talk.").font(.subheadline.weight(.semibold))
-                        Text("1. Open the Shortcuts app, tap +.\n2. Add “Dictate Text”, then Lift Log’s “Log a set”, then “Speak Text”.\n3. In Log a set, set “What did you do?” to Dictated Text.\n4. Settings → Accessibility → Touch → Back Tap → Double Tap → your shortcut.")
+                        Text("1. Open the Shortcuts app, tap +.\n2. Add “Dictate Text”, then GymTalk’s “Log a set”, then “Speak Text”.\n3. In Log a set, set “What did you do?” to Dictated Text.\n4. Settings → Accessibility → Touch → Back Tap → Double Tap → your shortcut.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 } header: { Text("Siri and Back Tap") }
-                Section("Lift Log Pro") {
+                Section("GymTalk Pro") {
                     if ProStore.isTestBuild && !pro.purchased { Label("Test build: Pro features are on", systemImage: "hammer.fill").foregroundStyle(Color.okGreen) }
                     else if pro.isPro {
                         Label("Pro is on. Thank you!", systemImage: "checkmark.seal.fill").foregroundStyle(Color.okGreen)
@@ -83,9 +83,9 @@ struct SettingsView: View {
                         .foregroundStyle(cloudNote == nil ? Color.primary : Color.secondary)
                 }
                 Section {
-                    Button("Import from Lift Log (Claude version)") { showImport = true }
-                    ShareLink(item: Backup.export(store), preview: SharePreview("Lift Log backup")) { Text("Export backup") }
-                } footer: { Text("A backup is also saved by itself every week in the Files app: On My iPhone › Lift Log. To bring sets over from the Claude version: Settings → Copy backup there, then Import here.") }
+                    Button("Import from the web version") { showImport = true }
+                    ShareLink(item: Backup.export(store), preview: SharePreview("GymTalk backup")) { Text("Export backup") }
+                } footer: { Text("A backup is also saved by itself every week in the Files app: On My iPhone › GymTalk. To bring sets over from the web version: Settings → Copy backup there, then Import here.") }
                 Section {
                     Link("Privacy policy", destination: privacyURL)
                     Button("Delete all my data", role: .destructive) { confirmErase = true }
@@ -123,7 +123,7 @@ struct ImportView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Import") {
-                        if let n = Backup.importClaude(text, into: store) { done(n); dismiss() } else { error = "That doesn't look like a Lift Log backup." }
+                        if let n = Backup.importClaude(text, into: store) { done(n); dismiss() } else { error = "That doesn't look like a GymTalk backup file." }
                     }
                     .disabled(text.isEmpty)
                 }
@@ -225,7 +225,7 @@ enum Backup {
         AppModel.shared.assistant.clearRecent()
         if let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
            let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
-            for f in files where f.lastPathComponent.hasPrefix("Lift Log backup ") { try? FileManager.default.removeItem(at: f) }
+            for f in files where f.lastPathComponent.hasPrefix("GymTalk backup ") || f.lastPathComponent.hasPrefix("Lift Log backup ") { try? FileManager.default.removeItem(at: f) }
         }
         UserDefaults.standard.removeObject(forKey: "lastAutoBackup")
     }
@@ -240,7 +240,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 24) {
             Spacer()
             Image(systemName: "dumbbell.fill").font(.system(size: 44)).foregroundStyle(Color.okGreen)
-            Text("Lift Log").font(.largeTitle.bold())
+            Text("GymTalk").font(.largeTitle.bold())
             VStack(alignment: .leading, spacing: 14) {
                 row("mic.fill", "Tap the mic and say what you lifted.")
                 row("clock.arrow.circlepath", "Ask what you did last time, any time.")
