@@ -429,7 +429,7 @@ const fail = (status, detail) => json({ detail }, status);
 class HttpError extends Error { constructor(status, detail) { super(detail); this.status = status; } }
 
 function settings(env) {
-  const n = (v, d) => (v === undefined || v === "" || isNaN(Number(v)) ? d : Number(v));
+  const n = (v, d) => (v === undefined || String(v).trim() === "" || !Number.isFinite(Number(v)) ? d : Number(v));
   return {
     model: env.MODEL || "claude-sonnet-5-5",           // smart coach: questions, advice, corrections
     logModel: env.LOG_MODEL || "claude-haiku-5-5",     // plain set logging (fast and cheap)
@@ -441,7 +441,7 @@ function settings(env) {
     regPerIp: n(env.REGISTRATIONS_PER_IP, 5),
     globalRegs: n(env.GLOBAL_REGISTRATIONS, 300),     // new installs per day, all together
     // Money limits. Nothing is ever sent to Anthropic if it could push today's spend past these.
-    aiOn: String(env.AI_ENABLED || "on").toLowerCase() !== "off",   // kill switch: AI_ENABLED=off
+    aiOn: String(env.AI_ENABLED ?? "on").trim().toLowerCase() === "on",   // kill switch: fail closed, anything but "on" pauses AI
     budget: n(env.DAILY_BUDGET_USD, 2) * 1e6,         // whole app, micro-dollars per day (UTC)
     installBudget: n(env.INSTALL_DAILY_USD, 0.30) * 1e6, // one install, micro-dollars per day
   };
@@ -472,6 +472,9 @@ function validateMessages(messages) {
   if (!Array.isArray(messages) || !messages.length || messages.length > MAX_MESSAGES) throw new HttpError(400, "bad messages");
   for (const m of messages) {
     if (!m || (m.role !== "user" && m.role !== "assistant") || Object.keys(m).some(k => k !== "role" && k !== "content")) throw new HttpError(400, "bad message");
+    const ALLOWED = { text: ["type", "text"], tool_use: ["type", "id", "name", "input"], tool_result: ["type", "tool_use_id", "content", "is_error"], thinking: ["type", "thinking", "signature"], redacted_thinking: ["type", "data"] };
+    // Rebuild each block with only the fields it needs (drops cache_control, citations, etc.; the app echoes replies as-is, so strip, don't reject).
+    if (Array.isArray(m.content)) m.content = m.content.map(b => b && ALLOWED[b.type] ? Object.fromEntries(ALLOWED[b.type].filter(k => k in b).map(k => [k, b[k]])) : b);
     const c = m.content;
     if (typeof c === "string") { if (c.length > (m.role === "user" ? MAX_SAY : MAX_TEXT)) throw new HttpError(400, "message too long"); continue; }
     if (!Array.isArray(c) || !c.length) throw new HttpError(400, "bad content");
@@ -480,7 +483,11 @@ function validateMessages(messages) {
       if (t === "text") { if (String(b.text ?? "").length > MAX_TEXT) throw new HttpError(400, "text too long"); }
       else if (t === "tool_use") { if (!TOOL_NAMES.has(b.name)) throw new HttpError(400, "unknown tool"); }
       else if (t === "thinking" || t === "redacted_thinking") { if (JSON.stringify(b).length > 40000) throw new HttpError(400, "thinking block too long"); }
-      else if (t === "tool_result") { if (JSON.stringify(b.content ?? "").length > MAX_TEXT) throw new HttpError(400, "tool result too long"); }
+      else if (t === "tool_result") {
+        if (JSON.stringify(b.content ?? "").length > MAX_TEXT) throw new HttpError(400, "tool result too long");
+        // Text only: an image or document (e.g. by URL) costs far more tokens than its characters.
+        if (b.content !== undefined && typeof b.content !== "string" && !(Array.isArray(b.content) && b.content.every(x => x && x.type === "text" && typeof x.text === "string" && Object.keys(x).length === 2))) throw new HttpError(400, "tool result must be text");
+      }
       else throw new HttpError(400, "block type not allowed");
     }
   }
@@ -544,7 +551,7 @@ async function chat(request, env, s, ctx) {
   // Dollar budget: reserve the worst case for this call (every character a token, the longest reply), refund the difference after.
   const maxOut = /haiku/.test(model) ? s.maxTokens : s.coachMaxTokens;
   const [pin, pout] = usd(model);
-  const hold = Math.ceil((4000 + raw.length) * pin + maxOut * pout);
+  const hold = Math.ceil((5000 + new TextEncoder().encode(raw).length) * 1.25 * pin + maxOut * pout); // UTF-8 bytes >= tokens; 1.25 = cache-write price
   if (!(await reserve(env.DB, "all", hold, s.budget))) {
     console.warn("daily budget reached");
     const wait = alert(env, "Lift Log: today's AI budget is used up, so AI is paused until 7 pm Eastern (00:00 UTC). The app keeps working in simple mode.");
@@ -563,12 +570,12 @@ async function chat(request, env, s, ctx) {
       headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ model, max_tokens: maxOut, ...(/haiku/.test(model) ? { thinking: { type: "disabled" } } : {}), system, tools: TOOLS, messages: body.messages }),
     });
-  } catch (e) { await refund(); console.warn("upstream error"); throw new HttpError(502, "ai unavailable"); }
+  } catch (e) { /* no refund: a dropped connection can still be billed */ console.warn("upstream error"); throw new HttpError(502, "ai unavailable"); }
   if (r.status !== 200) { await refund(); console.warn("upstream status " + r.status); throw new HttpError(502, "ai unavailable"); }
   const data = await r.json();
   // Settle the reservation to what Anthropic actually charged (cache writes 1.25×, cache reads 0.1×).
   const u = data.usage || {};
-  const cost = Math.ceil(((u.input_tokens || 0) + 1.25 * (u.cache_creation_input_tokens || 0) + 0.1 * (u.cache_read_input_tokens || 0)) * pin + (u.output_tokens || 0) * pout);
+  const cost = !data.usage ? hold : Math.ceil(((u.input_tokens || 0) + 1.25 * (u.cache_creation_input_tokens || 0) + 0.1 * (u.cache_read_input_tokens || 0)) * pin + (u.output_tokens || 0) * pout);
   const done = Promise.all([settle(env.DB, "all", cost - hold), settle(env.DB, id, cost - hold)]);
   if (ctx && ctx.waitUntil) ctx.waitUntil(done); else await done;
   // The app only needs text and tool calls; never pass thinking blocks back to it.
