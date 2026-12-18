@@ -52,8 +52,8 @@ test("chat uses fixed prompt, tools, model and the server key", async () => {
   assert.equal(r.status, 200);
   assert.equal((await r.json()).stop_reason, "end_turn");
   assert.equal(seen.key, "test-key");
-  assert.equal(seen.body.model, "claude-haiku-5-5");
-  assert.equal(seen.body.max_tokens, 600);
+  assert.equal(seen.body.model, "claude-sonnet-5-5");   // no mode = smart coach
+  assert.equal(seen.body.max_tokens, 1500);
   assert.match(seen.body.system[0].text, /Lift Log/);
   assert.deepEqual(seen.body.system[0].cache_control, { type: "ephemeral" });
   assert.match(seen.body.system[1].text, /Exercises: Bench press/);
@@ -88,4 +88,50 @@ test("upstream failure becomes 502", async () => {
   const h = await auth();
   globalThis.fetch = async () => new Response("nope", { status: 500 });
   assert.equal((await call("/v1/chat", { messages: [{ role: "user", content: "hi" }] }, h)).status, 502);
+});
+
+test("log mode uses the cheap model, coach mode the smart one with its own daily cap", async () => {
+  env.MODEL = "claude-sonnet-5-5"; env.COACH_DAILY = "1"; env.DAILY_TURNS = "10";
+  const h = await auth();
+  await call("/v1/chat", { mode: "log", messages: [{ role: "user", content: "bench 3 sets of 12 at 125" }] }, h);
+  assert.equal(seen.body.model, "claude-haiku-5-5");
+  assert.equal((await call("/v1/chat", { mode: "coach", messages: [{ role: "user", content: "what should I do on bench?" }] }, h)).status, 200);
+  assert.equal(seen.body.model, "claude-sonnet-5-5");
+  assert.equal((await call("/v1/chat", { mode: "coach", messages: [{ role: "user", content: "and squat?" }] }, h)).status, 429);
+  assert.equal((await call("/v1/chat", { mode: "log", messages: [{ role: "user", content: "squat 5 at 225" }] }, h)).status, 200);
+});
+
+test("kill switch: AI_ENABLED=off refuses without calling Anthropic", async () => {
+  env.AI_ENABLED = "off";
+  const h = await auth();
+  const r = await call("/v1/chat", { messages: [{ role: "user", content: "bench 3 sets of 10 at 135" }] }, h);
+  assert.equal(r.status, 503);
+  assert.equal(seen.body, undefined);
+});
+
+test("daily dollar budget: refuses once spent, never calls Anthropic past it", async () => {
+  env.DAILY_BUDGET_USD = "0.05"; env.DAILY_TURNS = "100";
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response(JSON.stringify({ content: [{ type: "text", text: "ok" }], stop_reason: "end_turn",
+    usage: { input_tokens: 3000, output_tokens: 1500 } }), { status: 200 }); };   // about $0.021 per Sonnet call
+  const h = await auth();
+  const codes = [];
+  for (let i = 0; i < 5; i++) codes.push((await call("/v1/chat", { messages: [{ role: "user", content: "what should I do today?" }] }, h)).status);
+  assert.deepEqual(codes.slice(0, 2), [200, 200]);
+  assert.ok(codes.includes(503));
+  assert.ok(calls * 0.021 <= 0.05 + 1e-9, "spent more than the budget");
+});
+
+test("budget reservation is refunded when Anthropic fails", async () => {
+  env.DAILY_BUDGET_USD = "0.04"; env.DAILY_TURNS = "100";
+  let fails = 3;
+  globalThis.fetch = async () => fails-- > 0 ? new Response("err", { status: 500 }) : new Response(JSON.stringify({ content: [{ type: "text", text: "ok" }], stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 10 } }), { status: 200 });
+  const h = await auth();
+  for (let i = 0; i < 3; i++) assert.equal((await call("/v1/chat", { messages: [{ role: "user", content: "hi?" }] }, h)).status, 502);
+  assert.equal((await call("/v1/chat", { messages: [{ role: "user", content: "hi?" }] }, h)).status, 200);
+});
+
+test("user messages are capped at 1000 characters", async () => {
+  const h = await auth();
+  assert.equal((await call("/v1/chat", { messages: [{ role: "user", content: "x".repeat(1001) }] }, h)).status, 400);
 });
