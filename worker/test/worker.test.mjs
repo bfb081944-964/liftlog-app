@@ -54,7 +54,7 @@ test("chat uses fixed prompt, tools, model and the server key", async () => {
   assert.equal(seen.key, "test-key");
   assert.equal(seen.body.model, "claude-sonnet-5-5");   // no mode = smart coach
   assert.equal(seen.body.max_tokens, 1500);
-  assert.match(seen.body.system[0].text, /Lift Log/);
+  assert.match(seen.body.system[0].text, /GymTalk/);
   assert.deepEqual(seen.body.system[0].cache_control, { type: "ephemeral" });
   assert.match(seen.body.system[1].text, /Exercises: Bench press/);
   assert.ok(seen.body.tools.some(t => t.name === "log_sets"));
