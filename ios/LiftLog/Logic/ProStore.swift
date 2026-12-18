@@ -2,8 +2,8 @@ import Foundation
 import Observation
 import StoreKit
 
-/// Lift Log Pro: a yearly subscription ($24.99/year, set in App Store Connect).
-/// Product ID: <bundle id>.pro.yearly, in a subscription group called "Lift Log Pro".
+/// GymTalk Pro: a yearly subscription ($24.99/year, set in App Store Connect).
+/// Product ID: <bundle id>.pro.yearly, in a subscription group called "GymTalk Pro".
 /// Free forever: logging (on the phone, plus a daily allowance of smart logging), full history, Dashboard, "last time" answers.
 /// Pro: the smart coach (any question, advice), unlimited smart logging, the Report and charts, Siri hands-free.
 /// Reverse trial: everything is Pro until 5 workouts are finished.

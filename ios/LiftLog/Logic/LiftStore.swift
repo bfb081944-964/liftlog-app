@@ -518,7 +518,7 @@ final class LiftStore {
             guard let n = lastTouched.flatMap({ entry($0) }) else { return "Saved." }
             return "✓ \(n.exercise): " + (n.isWarmup ? "warm-up " : "") + Self.setText(n) + "."
         }
-        // Only exercises Lift Log knows (its library or yours), so a misheard word never becomes a new exercise.
+        // Only exercises GymTalk knows (its library or yours), so a misheard word never becomes a new exercise.
         let items = OfflineParser.parse(text, defaultUnit: unit) { [weak self] raw in
             guard let r = self?.resolve(raw), r.known else { return nil }
             return r.name
