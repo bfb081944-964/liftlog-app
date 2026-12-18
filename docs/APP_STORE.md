@@ -1,37 +1,43 @@
 # App Store listing
 
 ## Name
-Lift Log
+Lift Log (working name; rename before launch: "Lift Log" is taken by several apps. Check the App Store, USPTO and CIPO first.)
 
 ## Subtitle (30 characters)
-Talk to log your gym sets
+Voice Gym Log: Beat Last Time
 
 ## Promotional text
-Say what you lifted. See what you did last time. Know what to lift today.
+Say your sets. Beat last time. No typing, no setup: Lift Log remembers every lift and tells you what to beat today.
 
 ## Description
-Lift Log is the simplest way to track your lifting: just talk.
+Your gym notebook that talks back: it tells you what to beat, and cheers when you do.
 
-Tap the mic and say “bench, two warm-up sets at 45, then three sets of 12 at 125.” Lift Log saves every set, warm-ups and work sets kept apart.
+Tap the mic and say “bench, three sets of 8 at 155.” Lift Log saves it instantly. Next time, every exercise shows what you did last time and what to beat today. Beat it and you'll know: “▲ +5 lb vs last time. You beat it 💪”.
 
-Next time, ask “what did I do on bench last time?” and get your sets back with today's target, so you keep making progress.
+• No typing, no setup, no routines to build: just say your sets
+• Cardio too: “stationary bike, 50 minutes, 10 km”
+• Ask “what did I do on squat last time?” any time
+• This week, your streak and new bests on one screen
+• Light days that don't mess up your targets
+• Your whole history, free forever. Syncs privately through your iCloud. No account, no ads.
 
-• Voice first: log sets, fix mistakes (“change that to 105”), or undo, by talking
-• Last time and today's target on every exercise
-• Progress by adding weight, adding reps, or both
-• Light days and deload weeks that don't mess up your targets
-• History by week, and a simple chart for every lift
-• Understands how you talk: bench, flat bench and chest are the same lift
-• Free to use. Lift Log Pro is a one-time unlock: unlimited smart voice, full history and progress charts. No subscription, no account, no ads. Your workouts sync privately through your iCloud
+Lift Log Pro ($24.99/year): your coach knows every lift (ask anything), the Report and a chart for every lift, hands-free logging with Siri, and unlimited smart voice. Your first 5 workouts include everything in Pro, free.
 
 ## Keywords (100 characters)
-workout log,gym tracker,voice,lifting,weightlifting,progressive overload,strength,sets,reps,bench
+workout tracker,gym log,progressive overload,weightlifting,strength,notebook,voice,hands free,sets,reps
+
+## Screenshot captions (6.9" and 6.5")
+1. Just say it. “Bench, 6 reps at 155.”
+2. Know exactly what to beat.
+3. You beat it 💪
+4. “What did I do on squat last time?” Ask anything.
+5. See every lift climb.
 
 ## Price
-Free download. One in-app purchase: **Lift Log Pro**, non-consumable, $4.99, product ID `<bundle id>.pro`.
+Free download. Auto-renewable subscription **Lift Log Pro**, 1 year, **$24.99**, product ID `<bundle id>.pro.yearly`, in a subscription group named "Lift Log Pro". No monthly option.
 
-Free: voice logging, last time + targets, light days, editing, iCloud sync, 15 smart (AI) messages a day, last 30 days of history.
-Pro: unlimited smart messages, full history, progress charts.
+Free forever: voice logging (plain sets are read on the phone; a daily allowance of smart logging for the rest), last time and "To beat" targets, light days, editing, full history, the Dashboard, "what did I do last time?", iCloud sync.
+Pro (and the first 5 workouts for everyone): the smart coach (any question, advice), the Report and lift charts, Siri hands-free, unlimited smart voice.
 
 ## Category
 Primary: Health & Fitness
@@ -47,17 +53,20 @@ Your website or a public page with a contact email.
 - **Data Linked to You:** None.
 - **Data Not Linked to You:**
   - **User Content → Other User Content** (the words you speak or type to the assistant are sent to our server and to Anthropic to understand them; not stored). Purpose: App Functionality.
+  - **Health & Fitness → Fitness** (to answer, the exercises, sets, weights and dates needed are sent with each smart message; not stored by us). Purpose: App Functionality.
 
-Workout history is stored on the device and in the user's own iCloud; the developer cannot see it, so it is not "collected".
+Sharing with a third-party AI (guideline 5.1.2(i)): before the first smart message the app shows a consent screen naming Anthropic's Claude, with "Allow" and "Use simple mode (no AI)". It can be changed later in Settings → Voice → Smart voice (AI).
+
+Workout history is stored on the device and in the user's own iCloud. Only what a smart message needs is sent, and the server does not store it.
 
 ## Review notes (paste into "Notes" for App Review)
 Lift Log needs no account or login.
 
 To test: tap the green mic button at the bottom and say (or tap the keyboard icon and type): "bench 2 warm-up sets at 45 pounds, then 3 sets of 12 at 125 pounds". The set appears on the Workout screen. Then type "what did I do on bench last time?". Tap Finish (top right) to see the summary; History shows the workout.
 
-Lift Log Pro (non-consumable) is in Settings → Unlock Pro, and also offered after the 15 free daily smart messages. Restore purchase is in Settings.
+Lift Log Pro (yearly subscription) is in Settings → Get Pro, on locked Report/chart cards, and on the workout summary after the free first 5 workouts. To see the paywall quickly: Settings → Get Pro. Restore purchase is in Settings. Note: App Store submission builds are made with tester Pro turned off (workflow input "tester_pro" = NO), so the reviewer sees the real paywall.
 
-The microphone and speech recognition are used only while the mic button is active. Speech is transcribed by Apple's on-device recognition when available. The transcribed text is sent to our server, which uses Anthropic's Claude to understand it; text is not stored. Workout data is stored only on the device and in the user's private iCloud database.
+Before the first smart message, the app asks for consent to send it to Anthropic's Claude (Allow / Use simple mode). The microphone and speech recognition are used only while the mic button is active. Speech is transcribed by Apple's speech recognition (on the device when available, otherwise by Apple's servers). The transcribed text is sent to our server, which uses Anthropic's Claude to understand it; text is not stored. Workout data is stored only on the device and in the user's private iCloud database.
 
 ## What's New (version 1.0)
 First release.
