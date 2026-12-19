@@ -53,6 +53,8 @@ struct RootView: View {
     @State private var assistant: Assistant
     @State private var voice = VoiceInput()
     @State private var pro: ProStore
+    @State private var showWelcome = false
+    @AppStorage("seenWelcome") private var seenWelcome = false
     @Environment(\.scenePhase) private var phase
 
     init() {
@@ -85,7 +87,15 @@ struct RootView: View {
                 AIConsentView { assistant.answerConsent($0) }.interactiveDismissDisabled()
             }
             .onChange(of: phase) { _, p in if p == .active { store.checkAutoFinish(); AutoBackup.runIfDue(store) } }
-            .onAppear { store.checkAutoFinish(); AutoBackup.runIfDue(store) }
+            .fullScreenCover(isPresented: $showWelcome) { WelcomeView { seenWelcome = true; showWelcome = false } }
+            .onAppear {
+                store.checkAutoFinish(); AutoBackup.runIfDue(store)
+                Milestones.prime(store)
+                // Only brand-new users see the welcome; anyone with workouts already knows the app.
+                if !seenWelcome {
+                    if store.loggedWorkouts().isEmpty { showWelcome = true } else { seenWelcome = true }
+                }
+            }
     }
 }
 
