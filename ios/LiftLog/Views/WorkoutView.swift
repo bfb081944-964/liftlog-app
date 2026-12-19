@@ -5,6 +5,7 @@ import SwiftUI
 struct MainTabs: View {
     @Environment(LiftStore.self) private var store
     @Environment(Assistant.self) private var assistant
+    @AppStorage("progressNew") private var progressNew = false
     var body: some View {
         @Bindable var store = store
         TabView(selection: $store.selectedTab) {
@@ -14,8 +15,12 @@ struct MainTabs: View {
                 .tabItem { Label("History", systemImage: "calendar") }.tag(1)
             NavigationStack { ProgressHub().withTalkBar() }
                 .tabItem { Label("Progress", systemImage: "chart.line.uptrend.xyaxis") }.tag(2)
+                .badge(progressNew ? Text("New") : nil)
         }
-        .onChange(of: store.selectedTab) { _, _ in assistant.dismiss() }
+        .onChange(of: store.selectedTab) { _, t in
+            assistant.dismiss()
+            if t == 2 { progressNew = false }
+        }
     }
 }
 

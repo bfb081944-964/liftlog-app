@@ -1,3 +1,4 @@
+import Charts
 import SwiftData
 import SwiftUI
 
@@ -20,7 +21,7 @@ struct ProgressHub: View {
     }
 }
 
-private struct CardBox<C: View>: View {
+struct CardBox<C: View>: View {
     @ViewBuilder var content: C
     var body: some View {
         content.padding(14).frame(maxWidth: .infinity, alignment: .leading)
@@ -28,12 +29,12 @@ private struct CardBox<C: View>: View {
     }
 }
 
-private struct SectionLabel: View {
+struct SectionLabel: View {
     let text: String
     var body: some View { Text(text).font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.horizontal, 4).padding(.top, 8) }
 }
 
-private struct Tile: View {
+struct Tile: View {
     let value: String; let label: String
     var body: some View {
         CardBox {
@@ -45,7 +46,7 @@ private struct Tile: View {
     }
 }
 
-private struct GoalRing: View {
+struct GoalRing: View {
     let value: Int; let goal: Int
     var body: some View {
         ZStack {
@@ -64,7 +65,7 @@ private struct BestList: View {
     let bests: [LiftStore.Best]
     var body: some View {
         if bests.isEmpty {
-            CardBox { Text("Lift heavier, or do more reps at the same weight, and your new bests show here.").font(.subheadline).foregroundStyle(.secondary) }
+            SamplePreview(caption: "Lift heavier or do more reps and your bests show here") { SampleBests() }
         } else {
             VStack(spacing: 0) {
                 ForEach(Array(bests.enumerated()), id: \.element.id) { i, b in
@@ -100,11 +101,20 @@ struct OverviewView: View {
         let _ = entries.count
         ScrollView {
             if store.loggedWorkouts().isEmpty {
-                ContentUnavailableView("No workouts yet", systemImage: "chart.bar", description: Text("Log your first workout and your progress shows here."))
-                    .padding(.top, 40)
+                // Day 1: show what's coming instead of a blank page.
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Here's what you'll see as you log. These are examples; yours fill in after your first workouts.")
+                        .font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 4).padding(.top, 4)
+                    DashboardSection()
+                    TrendCard()
+                    SectionLabel(text: "New bests")
+                    SamplePreview(caption: "Lift heavier or do more reps and your bests show here") { SampleBests() }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 24)
             } else {
                 VStack(alignment: .leading, spacing: 12) {
                     DashboardSection()
+                    TrendCard()
                     ReportSection()
                 }
                 .padding(.horizontal, 16).padding(.bottom, 24)
@@ -141,11 +151,11 @@ struct DashboardSection: View {
         }
         HStack(alignment: .top, spacing: 12) {
             if st > 0 { Tile(value: plural(st, "week") + " 🔥", label: "in a row at your goal") }
-            else { Tile(value: "Streak", label: "Hit your weekly goal to start one") }
+            else { SamplePreview(caption: "Hit your goal this week to start") { Tile(value: "3 weeks 🔥", label: "streak") } }
             if m30.beat.n > 0 {
                 Tile(value: "\(Int((100 * Double(m30.beat.b) / Double(m30.beat.n)).rounded()))%",
                      label: "of exercises beat last time (\(m30.beat.b) of \(m30.beat.n), last 30 days)")
-            } else { Tile(value: "–", label: "Shows once you repeat an exercise") }
+            } else { SamplePreview(caption: "After you repeat an exercise") { Tile(value: "80%", label: "beat last time") } }
         }
     }
 }
@@ -291,5 +301,124 @@ struct ToGoBar: View {
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
             .accessibilityElement(children: .combine)
         }
+    }
+}
+
+
+// MARK: - Previews of what's coming (so a new user's Progress page never looks empty)
+
+/// Shows an example faded behind a short label, e.g. "After you repeat an exercise".
+struct SamplePreview<C: View>: View {
+    let caption: String
+    @ViewBuilder var content: C
+    var body: some View {
+        content
+            .opacity(0.35)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .overlay(alignment: .bottom) {
+                Label(caption, systemImage: "sparkles")
+                    .font(.caption.weight(.semibold)).foregroundStyle(Color.okGreen)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(8)
+                    .accessibilityLabel("Coming soon: " + caption)
+            }
+    }
+}
+
+/// An example line chart (a bench press going up), used before someone has their own.
+struct SampleTrendChart: View {
+    var title = "Bench press"
+    private let pts: [Double] = [135, 135, 140, 140, 145, 150]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title).font(.headline)
+                Spacer()
+                Text("▲ +15 lb").font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen)
+            }
+            Chart(Array(pts.enumerated()), id: \.offset) { i, v in
+                LineMark(x: .value("Week", i), y: .value("lb", v)).foregroundStyle(Color.okGreen).interpolationMethod(.catmullRom)
+                PointMark(x: .value("Week", i), y: .value("lb", v)).foregroundStyle(Color.okGreen)
+            }
+            .chartYScale(domain: 125...155).chartXAxis(.hidden)
+            .frame(height: 120)
+        }
+    }
+}
+
+struct SampleBests: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array([("Bench press", "150 lb × 6"), ("Squat", "205 lb × 5"), ("Lat pulldown", "120 lb × 10")].enumerated()), id: \.offset) { i, r in
+                HStack { Text(r.0).font(.headline); Spacer(); Text(r.1).fontWeight(.semibold).monospacedDigit() }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                if i < 2 { Divider().padding(.leading, 16) }
+            }
+        }
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+/// On Overview: your lift with the most sessions as a small chart. Before you have one, an example.
+struct TrendCard: View {
+    @Environment(LiftStore.self) private var store
+    @Environment(ProStore.self) private var pro
+    var body: some View {
+        let _ = store.revision
+        let pick = topLift()
+        SectionLabel(text: "Trend")
+        if let pick {
+            let ex = pick.name
+            let reg = pick.sessions
+            if pro.unlocked(finishedWorkouts: store.finishedWorkouts.count) {
+                let unit = Progress.unit(reg.last!.entries)
+                let vals = reg.suffix(12).map { LiftDetailView.metric($0.entries, cardio: false, unit: unit) }
+                let change = (vals.last ?? 0) - (vals.first ?? 0)
+                NavigationLink { LiftDetailView(exercise: ex) } label: {
+                    CardBox {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(ex).font(.headline).foregroundStyle(.primary).lineLimit(1)
+                                Spacer()
+                                if change > 0 { Text("▲ +" + fmt(change) + " " + unit.rawValue).font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen) }
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                            }
+                            Chart(Array(vals.enumerated()), id: \.offset) { i, v in
+                                LineMark(x: .value("Session", i), y: .value("Top set", v)).foregroundStyle(Color.okGreen)
+                                PointMark(x: .value("Session", i), y: .value("Top set", v)).foregroundStyle(Color.okGreen)
+                            }
+                            .chartYScale(domain: .automatic(includesZero: false)).chartXAxis(.hidden)
+                            .frame(height: 120)
+                            Text("Top work set, last \(vals.count) sessions").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+            } else {
+                CardBox { ProTeaser(text: "See your \(ex) trend chart.") }
+            }
+        } else {
+            SamplePreview(caption: "Your first trend appears after your 2nd workout") { CardBox { SampleTrendChart() } }
+        }
+    }
+
+    /// The weights lift with the most regular sessions (newest wins a tie), if any has at least 2.
+    private func topLift() -> (name: String, sessions: [LiftStore.Session])? {
+        var best: (name: String, sessions: [LiftStore.Session])? = nil
+        for ex in store.knownNames {
+            let reg: [LiftStore.Session] = store.sessions(ex).filter { !$0.isLight }
+            guard reg.count > 1, let last = reg.last, !Progress.isCardio(last.entries),
+                  LiftDetailView.metric(last.entries, cardio: false) > 0 else { continue }   // skip bodyweight-only lifts (a flat line at 0)
+            if let b = best {
+                let newer = last.date > (b.sessions.last?.date ?? .distantPast)
+                if reg.count > b.sessions.count || (reg.count == b.sessions.count && newer) { best = (ex, reg) }
+            } else {
+                best = (ex, reg)
+            }
+        }
+        return best
     }
 }

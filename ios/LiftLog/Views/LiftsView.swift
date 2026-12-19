@@ -30,7 +30,17 @@ struct LiftsView: View {
             }
         }
         .searchable(text: $search, prompt: "Search")
-        .overlay { if names.isEmpty { ContentUnavailableView("No lifts yet", systemImage: "chart.line.uptrend.xyaxis", description: Text("Exercises and cardio you log show up here.")) } }
+        .overlay {
+            if names.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Every exercise you log gets its own page with a chart, your best and what to beat next time.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    SamplePreview(caption: "Your lifts show here after your first workout") { CardBox { SampleTrendChart() } }
+                    Spacer()
+                }
+                .padding(16)
+            }
+        }
         .navigationTitle("Progress")
     }
 
@@ -108,6 +118,11 @@ struct LiftDetailView: View {
                 }
             }
             let unlocked = pro.unlocked(finishedWorkouts: store.finishedWorkouts.count)
+            if reg.count == 1, !cardio {
+                Section(chartTitle) {
+                    SamplePreview(caption: "Your chart appears after your next session") { SampleTrendChart(title: exercise) }
+                }
+            }
             if reg.count > 1, !unlocked {
                 Section(chartTitle) { ProTeaser(text: "See this lift's progress chart.") }
             }

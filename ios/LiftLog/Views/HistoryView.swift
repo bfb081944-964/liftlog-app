@@ -111,6 +111,7 @@ struct SummaryView: View {
     @State private var cheer = false
     @AppStorage("weekGoal") private var goal = 3
     @AppStorage("progressPage2") private var page: ProgressHub.Page = .dashboard
+    @State private var unlockedNow: [Milestone] = []
     let workout: Workout
 
     var body: some View {
@@ -136,6 +137,25 @@ struct SummaryView: View {
                         if newBests > 0 { Text("🏆 \(newBests) new best\(newBests == 1 ? "" : "s")").font(.headline).foregroundStyle(Color.okGreen) }
                     }
                     .listRowBackground(Color.clear)
+                }
+                // First trend, first best, first streak: shown once each, with a link to see it.
+                if !unlockedNow.isEmpty {
+                    Section("Unlocked") {
+                        ForEach(unlockedNow) { m in
+                            Button { dismiss(); page = m.page; store.selectedTab = 2 } label: {
+                                HStack(spacing: 12) {
+                                    Text(m.icon).font(.title)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(m.title).font(.headline).foregroundStyle(.primary)
+                                        Text(m.text).font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 8)
+                                    Text("See it ›").fontWeight(.semibold).foregroundStyle(Color.okGreen)
+                                }
+                                .padding(.vertical, 4)
+                            }
+                        }
+                    }
                 }
                 Section {
                     HStack {
@@ -180,6 +200,7 @@ struct SummaryView: View {
         .sensoryFeedback(.success, trigger: cheer)
         .onAppear {
             cheer = true
+            if unlockedNow.isEmpty { unlockedNow = Milestones.claim(for: workout, store: store, goal: goal) }
             // Ask for an App Store rating once, after the 3rd workout where you beat last time.
             if !ups.isEmpty {
                 beatWorkouts += 1
