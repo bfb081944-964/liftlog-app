@@ -110,7 +110,7 @@ test("kill switch: AI_ENABLED=off refuses without calling Anthropic", async () =
 });
 
 test("daily dollar budget: refuses once spent, never calls Anthropic past it", async () => {
-  env.DAILY_BUDGET_USD = "0.05"; env.DAILY_TURNS = "100";
+  env.DAILY_BUDGET_USD = "0.08"; env.DAILY_TURNS = "100";
   let calls = 0;
   globalThis.fetch = async () => { calls++; return new Response(JSON.stringify({ content: [{ type: "text", text: "ok" }], stop_reason: "end_turn",
     usage: { input_tokens: 3000, output_tokens: 1500 } }), { status: 200 }); };   // about $0.021 per Sonnet call
@@ -119,11 +119,11 @@ test("daily dollar budget: refuses once spent, never calls Anthropic past it", a
   for (let i = 0; i < 5; i++) codes.push((await call("/v1/chat", { messages: [{ role: "user", content: "what should I do today?" }] }, h)).status);
   assert.deepEqual(codes.slice(0, 2), [200, 200]);
   assert.ok(codes.includes(503));
-  assert.ok(calls * 0.021 <= 0.05 + 1e-9, "spent more than the budget");
+  assert.ok(calls * 0.021 <= 0.08 + 1e-9, "spent more than the budget");
 });
 
 test("budget reservation is refunded when Anthropic fails", async () => {
-  env.DAILY_BUDGET_USD = "0.04"; env.DAILY_TURNS = "100";
+  env.DAILY_BUDGET_USD = "0.06"; env.DAILY_TURNS = "100";
   let fails = 3;
   globalThis.fetch = async () => fails-- > 0 ? new Response("err", { status: 500 }) : new Response(JSON.stringify({ content: [{ type: "text", text: "ok" }], stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 10 } }), { status: 200 });
   const h = await auth();
@@ -153,4 +153,34 @@ test("tool results must be plain text (no images or documents)", async () => {
     { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: [{ type: "image", source: { type: "url", url: "https://example.com/x.png" } }] }] },
   ];
   assert.equal((await call("/v1/chat", { messages: msgs }, h)).status, 400);
+});
+
+test("monthly dollar budget: refuses once this month's spend would pass it, across many installs", async () => {
+  env.MONTHLY_BUDGET_USD = "0.10"; env.DAILY_BUDGET_USD = "100"; env.INSTALL_DAILY_USD = "100"; env.DAILY_TURNS = "100";
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response(JSON.stringify({ content: [{ type: "text", text: "ok" }], stop_reason: "end_turn",
+    usage: { input_tokens: 3000, output_tokens: 1500 } }), { status: 200 }); };   // about $0.021 per Sonnet call
+  const h = await auth();
+  const codes = [];
+  for (let i = 0; i < 10; i++) codes.push((await call("/v1/chat", { messages: [{ role: "user", content: "what should I do today?" }] }, h)).status);
+  assert.ok(codes.includes(503), "monthly cap never kicked in");
+  assert.ok(calls * 0.021 <= 0.10 + 1e-9, "spent more than the monthly budget");
+});
+
+test("worst case is always reserved: even if every byte were billed as a token, spend never passes the daily budget", async () => {
+  for (let cents = 10; cents <= 40; cents++) {                            // many budget sizes, so any shortfall shows up on some of them
+    env = { ANTHROPIC_API_KEY: "test-key", APP_SECRET: "x".repeat(40), DB: fakeD1(), DAILY_BUDGET_USD: String(cents / 100), INSTALL_DAILY_USD: "100", DAILY_TURNS: "100" };
+    let billed = 0;
+    globalThis.fetch = async (url, init) => {
+      const inTok = new TextEncoder().encode(init.body).length;            // the impossible worst case: one token per byte
+      const out = JSON.parse(init.body).max_tokens;                         // and the longest possible reply
+      billed += (inTok * 1.25 * 2 + out * 10) / 1e6;                         // Sonnet: $2 in (×1.25 cache write), $10 out per million
+      return new Response(JSON.stringify({ content: [{ type: "text", text: "ok" }], stop_reason: "end_turn",
+        usage: { input_tokens: 0, cache_creation_input_tokens: inTok, output_tokens: out } }), { status: 200 });
+    };
+    const h = await auth();
+    for (let i = 0; i < 20; i++) await call("/v1/chat", { messages: [{ role: "user", content: "x".repeat(900) + "?" }] }, h);
+    assert.ok(billed > 0);
+    assert.ok(billed <= cents / 100 + 1e-9, "billed $" + billed.toFixed(4) + " past a $" + (cents / 100).toFixed(2) + " budget");
+  }
 });
