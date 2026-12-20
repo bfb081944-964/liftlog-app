@@ -444,10 +444,12 @@ function settings(env) {
     aiOn: String(env.AI_ENABLED ?? "on").trim().toLowerCase() === "on",   // kill switch: fail closed, anything but "on" pauses AI
     budget: n(env.DAILY_BUDGET_USD, 2) * 1e6,         // whole app, micro-dollars per day (UTC)
     installBudget: n(env.INSTALL_DAILY_USD, 0.30) * 1e6, // one install, micro-dollars per day
+    monthBudget: n(env.MONTHLY_BUDGET_USD, 60) * 1e6,     // whole app, micro-dollars per calendar month (UTC)
   };
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
+const thisMonth = () => new Date().toISOString().slice(0, 7);   // e.g. "2026-12": the monthly total is one row per month
 
 async function sign(secret, id) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -496,14 +498,19 @@ function validateMessages(messages) {
   return typeof last === "string" || !last.some(b => b && b.type === "tool_result") || last.some(b => b && b.type === "text"); // true = a new turn (tool results with new text count as one)
 }
 
-/** Reserves micro-dollars for today; false if that would go over the limit. Atomic, so many calls at once can't overshoot. */
-async function reserve(db, key, micro, limit) {
+/** Reserves micro-dollars for a period (today by default); false if that would go over the limit. Atomic, so many calls at once can't overshoot. */
+async function reserve(db, key, micro, limit, period = today()) {
   if (micro > limit) return false;
   const r = await db.prepare("INSERT INTO counts(scope,key,day,n) VALUES('usd',?1,?2,?3) ON CONFLICT(scope,key,day) DO UPDATE SET n=n+?3 WHERE counts.n+?3 <= ?4 RETURNING n")
-    .bind(key, today(), micro, limit).first();
+    .bind(key, period, micro, limit).first();
   return !!r;
 }
-const settle = (db, key, delta) => db.prepare("UPDATE counts SET n=n+?3 WHERE scope='usd' AND key=?1 AND day=?2").bind(key, today(), delta).run();
+const settle = (db, key, delta, period = today()) => db.prepare("UPDATE counts SET n=n+?3 WHERE scope='usd' AND key=?1 AND day=?2").bind(key, period, delta).run();
+
+// The fixed part of every request (instructions + tool list), in UTF-8 bytes, plus 1000 for Anthropic's own tool wrapper.
+// Every token is at least one byte, so (FIXED_BYTES + request bytes) can never be fewer than the input tokens billed.
+let FIXED_BYTES = 0;
+const fixedBytes = () => FIXED_BYTES || (FIXED_BYTES = new TextEncoder().encode(RULES + JSON.stringify(TOOLS)).length + 1000);
 
 /** Sends one message to the founder's phone (ALERT_URL, e.g. an ntfy.sh topic), at most once a day per kind. */
 async function alert(env, text) {
@@ -551,15 +558,23 @@ async function chat(request, env, s, ctx) {
   // Dollar budget: reserve the worst case for this call (every character a token, the longest reply), refund the difference after.
   const maxOut = /haiku/.test(model) ? s.maxTokens : s.coachMaxTokens;
   const [pin, pout] = usd(model);
-  const hold = Math.ceil((5000 + new TextEncoder().encode(raw).length) * 1.25 * pin + maxOut * pout); // UTF-8 bytes >= tokens; 1.25 = cache-write price
+  const hold = Math.ceil((fixedBytes() + new TextEncoder().encode(raw).length) * 1.25 * pin + maxOut * pout); // bytes >= tokens; 1.25 = cache-write price
+  const month = thisMonth();
+  if (!(await reserve(env.DB, "month", hold, s.monthBudget, month))) {
+    console.warn("monthly budget reached");
+    const wait = alert(env, "GymTalk: this month's AI budget is used up, so AI is paused until the 1st. The app keeps working in simple mode.");
+    if (ctx && ctx.waitUntil) ctx.waitUntil(wait);
+    throw new HttpError(503, "busy, try again later");
+  }
   if (!(await reserve(env.DB, "all", hold, s.budget))) {
+    await settle(env.DB, "month", -hold, month);
     console.warn("daily budget reached");
     const wait = alert(env, "GymTalk: today's AI budget is used up, so AI is paused until 7 pm Eastern (00:00 UTC). The app keeps working in simple mode.");
     if (ctx && ctx.waitUntil) ctx.waitUntil(wait);
     throw new HttpError(503, "busy, try again later");
   }
-  if (!(await reserve(env.DB, id, hold, s.installBudget))) { await settle(env.DB, "all", -hold); throw new HttpError(429, "daily limit reached"); }
-  const refund = () => Promise.all([settle(env.DB, "all", -hold), settle(env.DB, id, -hold)]);
+  if (!(await reserve(env.DB, id, hold, s.installBudget))) { await Promise.all([settle(env.DB, "all", -hold), settle(env.DB, "month", -hold, month)]); throw new HttpError(429, "daily limit reached"); }
+  const refund = () => Promise.all([settle(env.DB, "all", -hold), settle(env.DB, id, -hold), settle(env.DB, "month", -hold, month)]);
 
   const system = [{ type: "text", text: RULES, cache_control: { type: "ephemeral" } }];
   if (context) system.push({ type: "text", text: "Context from the app:\n" + context });
@@ -576,7 +591,7 @@ async function chat(request, env, s, ctx) {
   // Settle the reservation to what Anthropic actually charged (cache writes 1.25×, cache reads 0.1×).
   const u = data.usage || {};
   const cost = !data.usage ? hold : Math.ceil(((u.input_tokens || 0) + 1.25 * (u.cache_creation_input_tokens || 0) + 0.1 * (u.cache_read_input_tokens || 0)) * pin + (u.output_tokens || 0) * pout);
-  const done = Promise.all([settle(env.DB, "all", cost - hold), settle(env.DB, id, cost - hold)]);
+  const done = Promise.all([settle(env.DB, "all", cost - hold), settle(env.DB, id, cost - hold), settle(env.DB, "month", cost - hold, month)]);
   if (ctx && ctx.waitUntil) ctx.waitUntil(done); else await done;
   // The app only needs text and tool calls; never pass thinking blocks back to it.
   const keep = /haiku/.test(model) ? ["text", "tool_use"] : ["text", "tool_use", "thinking", "redacted_thinking"];
