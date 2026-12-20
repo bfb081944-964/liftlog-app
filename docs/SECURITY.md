@@ -6,7 +6,7 @@
 | Anthropic prepaid credits | Auto-reload **off**. Credits bought: $50. When they run out, AI stops; the app keeps working in simple mode. |
 | Anthropic workspace "GymTalk" | Monthly spend limit $40. Email alerts at $10 and $25. Rate limits: Sonnet 20/min, Haiku 60/min. |
 | Anthropic organization | Monthly spend limit $50. |
-| Server daily budget | `DAILY_BUDGET_USD` = 2 (whole app per day), `INSTALL_DAILY_USD` = 0.30 (one phone per day). Checked before every AI call. |
+| Server budgets | `DAILY_BUDGET_USD` = 2 (whole app per day), `MONTHLY_BUDGET_USD` = 60 (whole app per calendar month), `INSTALL_DAILY_USD` = 0.30 (one phone per day). Before every AI call the server reserves the most that call could possibly cost (every byte billed as a token, the longest reply), so spend can never pass these. |
 | Kill switch | `AI_ENABLED` = off → AI stops in seconds. |
 | Cloudflare | Workers **Free** plan only (limits fail, never bill). |
 | GitHub | Actions budget $0 with "Stop usage" on. |
@@ -20,6 +20,7 @@
 | LOG_MODEL | Text | claude-haiku-5-5 |
 | AI_ENABLED | Text | on |
 | DAILY_BUDGET_USD | Text | 2 |
+| MONTHLY_BUDGET_USD | Text | 60 (keep it below the Claude Console monthly limit) |
 | INSTALL_DAILY_USD | Text | 0.30 |
 | COACH_DAILY | Text | 30 |
 | GLOBAL_DAILY_CALLS | Text | 6000 |
