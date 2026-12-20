@@ -60,6 +60,7 @@ struct WorkoutDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let workout: Workout
     @State private var editing: SetEntry?
+    @State private var newSet: SetEntry?
     @State private var confirmDelete = false
 
     var body: some View {
@@ -78,16 +79,27 @@ struct WorkoutDetailView: View {
             Section {
                 Text(workout.start.formatted(date: .complete, time: .shortened) + (workout.end.map { " · \(max(1, Int($0.timeIntervalSince(workout.start) / 60))) min" } ?? ""))
                     .font(.subheadline).foregroundStyle(.secondary)
+                if store.canResume(workout) {
+                    Button { if store.resume(workout) { dismiss() } } label: {
+                        Label("Continue this workout", systemImage: "arrow.uturn.backward")
+                    }
+                    .fontWeight(.semibold).foregroundStyle(Color.okGreen)
+                }
             }
             ForEach(uniqueNames(es), id: \.self) { ex in
+                let sets = es.filter { $0.exercise == ex }
                 Section(ex) {
-                    FlowLayout { ForEach(es.filter { $0.exercise == ex }) { e in Button { editing = e } label: { SetChip(entry: e) }.buttonStyle(.plain) } }
+                    FlowLayout { ForEach(sets) { e in Button { editing = e } label: { SetChip(entry: e) }.buttonStyle(.plain) } }
                         .padding(.vertical, 4)
+                    if let last = sets.last {
+                        Button { newSet = store.addSet(like: last) } label: { Label("Add a set", systemImage: "plus") }
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen)
+                    }
                 }
             }
             Section {
                 Toggle("Light day", isOn: Binding(get: { workout.isLight }, set: { store.setLight($0, workout: workout) }))
-            } footer: { Text("Light days stay in your history but don't change your targets. Tap a set to fix it.") }
+            } footer: { Text("Light days stay in your history but don't change your targets. Tap a set to fix it, or add one you forgot.") }
             Section {
                 Button("Delete workout", role: .destructive) { confirmDelete = true }
             }
@@ -95,6 +107,7 @@ struct WorkoutDetailView: View {
         .navigationTitle(store.title(workout))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { EditSetSheet(entry: $0) }
+        .sheet(item: $newSet) { EditSetSheet(entry: $0, isNew: true) }
         .confirmationDialog("Delete this workout and all its sets?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete workout", role: .destructive) { store.deleteWorkout(workout); dismiss() }
         }
@@ -135,6 +148,14 @@ struct SummaryView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(head).font(.title2.weight(.bold))
                         if newBests > 0 { Text("🏆 \(newBests) new best\(newBests == 1 ? "" : "s")").font(.headline).foregroundStyle(Color.okGreen) }
+                        // Tapped Finish by accident? Pick it straight back up.
+                        if store.canResume(workout) {
+                            Button { store.resume(workout); dismiss() } label: {
+                                Label("Not done? Keep going", systemImage: "arrow.uturn.backward")
+                            }
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen)
+                            .buttonStyle(.plain).padding(.top, 6)
+                        }
                     }
                     .listRowBackground(Color.clear)
                 }

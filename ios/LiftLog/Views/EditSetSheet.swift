@@ -6,6 +6,8 @@ struct EditSetSheet: View {
     @Environment(Assistant.self) private var assistant
     @Environment(\.dismiss) private var dismiss
     let entry: SetEntry
+    /// A set just added from History: Cancel removes it again.
+    var isNew = false
     @State private var weight: Double = 0
     @State private var reps = 0
     @State private var sets = 1
@@ -55,9 +57,15 @@ struct EditSetSheet: View {
                     }
                 }
             }
-            .navigationTitle(entry.exercise).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(isNew ? "Add a set: " + entry.exercise : entry.exercise).navigationBarTitleDisplayMode(.inline)
+            .interactiveDismissDisabled(isNew)   // swipe-down can't leave a half-added set behind
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        if isNew { store.beginTurn(); _ = store.delete(entry.id); _ = store.endTurn(); store.clearUndo() }
+                        dismiss()
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.fontWeight(.semibold) }
             }
             .onAppear {
