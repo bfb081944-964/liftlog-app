@@ -104,7 +104,10 @@ enum Milestone: String, CaseIterable, Identifiable {
 
 @MainActor
 enum Milestones {
-    private static let key = "milestonesShown"
+    private static var key: String {
+        UserDefaults.standard.bool(forKey: "previewNewUser") ? "milestonesShown.preview" : "milestonesShown"
+    }
+    static func resetPreview() { UserDefaults.standard.removeObject(forKey: "milestonesShown.preview") }
     private static var shown: Set<String> {
         get { Set((UserDefaults.standard.string(forKey: key) ?? "").split(separator: ",").map(String.init)) }
         set { UserDefaults.standard.set(newValue.sorted().joined(separator: ","), forKey: key) }
@@ -113,7 +116,7 @@ enum Milestones {
     /// People who already have a few workouts don't get "first" messages for things they've seen.
     static func prime(_ store: LiftStore) {
         let d = UserDefaults.standard
-        guard !d.bool(forKey: "milestonesPrimed") else { return }
+        guard !d.bool(forKey: "milestonesPrimed"), !d.bool(forKey: "previewNewUser") else { return }
         d.set(true, forKey: "milestonesPrimed")
         if store.finishedWorkouts.count >= 2 { shown = Set(Milestone.allCases.map(\.rawValue)) }
     }

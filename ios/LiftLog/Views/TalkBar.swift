@@ -173,6 +173,14 @@ struct ReplyCard: View {
                 Text(reply.upsell)
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            if reply.offerSmart && !reply.thinking {
+                Button { assistant.offerSmartVoice(reply.heard) } label: {
+                    Label("Turn on smart voice to do this", systemImage: "sparkles")
+                        .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).frame(height: 40)
+                }
+                .buttonStyle(.borderedProminent).tint(.green)
+                .accessibilityHint("Smart voice understands questions and fixes. It asks before turning on.")
+            }
             if !reply.thinking {
                 HStack(spacing: 18) {
                     if !reply.ops.isEmpty { Button("Undo") { assistant.undoReply() } }

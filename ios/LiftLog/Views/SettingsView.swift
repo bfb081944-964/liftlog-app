@@ -12,6 +12,7 @@ struct SettingsView: View {
     @AppStorage("bodyWeight") private var bodyWeight = 0.0
     @AppStorage("handsFreeMic") private var handsFree = true
     @AppStorage("aiConsent") private var aiConsent = ""
+    @AppStorage("previewNewUser") private var previewNewUser = false
     @AppStorage("speakReplies") private var speak = Speaker.Mode.headphones.rawValue
     @State private var cloudNote: String?
     @State private var showImport = false
@@ -29,6 +30,13 @@ struct SettingsView: View {
         @Bindable var store = store
         NavigationStack {
             Form {
+                if ProStore.isTestBuild {
+                    Section {
+                        Toggle("Preview as a new user", isOn: Binding(get: { previewNewUser }, set: { previewNewUser = $0; dismiss() }))
+                    } header: { Text("Test build") } footer: {
+                        Text("Shows the welcome screens and the empty app a new user sees, on a separate blank copy. Anything you log while previewing is thrown away. Your real workouts aren't touched.")
+                    }
+                }
                 Section("You") {
                     Picker("Units", selection: $store.unit) { Text("Pounds (lb)").tag(WeightUnit.lb); Text("Kilograms (kg)").tag(WeightUnit.kg) }
                     Stepper("Height: \(heightIn == 0 ? "–" : "\(heightIn / 12)′ \(heightIn % 12)″")", value: $heightIn, in: 0...96)
@@ -82,6 +90,7 @@ struct SettingsView: View {
                     Label(cloudNote ?? "Synced with iCloud.", systemImage: cloudNote == nil ? "checkmark.icloud" : "icloud.slash")
                         .foregroundStyle(cloudNote == nil ? Color.primary : Color.secondary)
                 }
+                if !previewNewUser {
                 Section {
                     Button("Import from the web version") { showImport = true }
                     ShareLink(item: Backup.export(store), preview: SharePreview("GymTalk backup")) { Text("Export backup") }
@@ -89,6 +98,7 @@ struct SettingsView: View {
                 Section {
                     Link("Privacy policy", destination: privacyURL)
                     Button("Delete all my data", role: .destructive) { confirmErase = true }
+                }
                 }
                 if let message { Section { Text(message).foregroundStyle(.secondary) } }
             }
