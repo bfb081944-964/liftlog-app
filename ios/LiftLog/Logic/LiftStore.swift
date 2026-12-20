@@ -504,7 +504,7 @@ final class LiftStore {
         }
         // Simple mode can't change sets by voice; never log a correction or a question as a new exercise.
         if RX.test("^\\s*(?:(change|make (it|that|this)|actually|instead|fix|edit|update)\\b|no[, ]|not )", low) {
-            return "Simple mode can't do that by voice. Tap a set to change it, or turn on Smart voice in Settings."
+            return "Simple mode can't change sets by voice. Tap a set to change it."
         }
         if RX.test("\\blight (day|week|workout|session)\\b", low), !RX.test("\\d", low) { setLight(true); return "Marked today as a light day. Your targets won't change." }
         if RX.test("^\\s*(finish|end|done|stop)( (my |the )?workout)?\\s*$", low) { return finish() != nil ? "Workout saved." : "No workout running." }
