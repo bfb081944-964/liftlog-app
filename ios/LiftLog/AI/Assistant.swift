@@ -24,7 +24,10 @@ final class Assistant {
     var askConsent = false
     private var pendingText: String?
     /// "" = not asked yet, "yes", "no".
-    static var consent: String { UserDefaults.standard.string(forKey: "aiConsent") ?? "" }
+    nonisolated static var consent: String { UserDefaults.standard.string(forKey: consentKey) ?? "" }
+    /// "Preview as a new user" keeps its own answer, so the preview asks like a fresh install.
+    nonisolated static var consentKey: String { UserDefaults.standard.bool(forKey: "previewNewUser") ? "aiConsent.preview" : "aiConsent" }
+    nonisolated static func setConsent(_ yes: Bool) { UserDefaults.standard.set(yes ? "yes" : "no", forKey: consentKey) }
 
     /// From a simple-mode reply: show the smart voice question again, then redo what they just said if they turn it on.
     func offerSmartVoice(_ text: String) {
@@ -34,9 +37,9 @@ final class Assistant {
     }
 
     func answerConsent(_ yes: Bool) {
-        UserDefaults.standard.set(yes ? "yes" : "no", forKey: "aiConsent")
+        Self.setConsent(yes)
         askConsent = false
-        if let t = pendingText { pendingText = nil; Task { await send(t) } }
+        if let t = pendingText, !t.isEmpty { pendingText = nil; Task { await send(t) } } else { pendingText = nil }
     }
 
     /// The GymTalk server. Only https; if the build has none, smart features stay off (simple mode) rather than sending anywhere else.
