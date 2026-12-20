@@ -8,7 +8,7 @@ import Security
 @MainActor
 @Observable
 final class Assistant {
-    struct Reply: Identifiable { let id = UUID(); var heard: String; var text: String; var ops: [LiftStore.Op]; var thinking = false; var upsell = ""; var win = "" }
+    struct Reply: Identifiable { let id = UUID(); var heard: String; var text: String; var ops: [LiftStore.Op]; var thinking = false; var upsell = ""; var win = ""; var offerSmart = false }
     struct Exchange: Codable { var q: String; var a: String; var t: Date }
 
     private let store: LiftStore
@@ -25,6 +25,13 @@ final class Assistant {
     private var pendingText: String?
     /// "" = not asked yet, "yes", "no".
     static var consent: String { UserDefaults.standard.string(forKey: "aiConsent") ?? "" }
+
+    /// From a simple-mode reply: show the smart voice question again, then redo what they just said if they turn it on.
+    func offerSmartVoice(_ text: String) {
+        reply = nil
+        pendingText = text
+        askConsent = true
+    }
 
     func answerConsent(_ yes: Bool) {
         UserDefaults.standard.set(yes ? "yes" : "no", forKey: "aiConsent")
@@ -67,6 +74,7 @@ final class Assistant {
         store.beginTurn()
         var answer: String
         var upsell = ""
+        var offerSmart = false
         let finished = store.finishedWorkouts.count
         let coach = LiftStore.isQuestion(text)
         if let quick = store.fastLog(text) {
@@ -79,6 +87,8 @@ final class Assistant {
             return
         } else if Self.consent != "yes" {
             answer = store.offlineReply(text)
+            // They chose simple mode, and this needed more (a question, a fix, words it didn't follow): offer smart voice right here.
+            offerSmart = !quiet && (coach || !store.turnHasChanges)
         } else if coach && !pro.coachAllowed(finishedWorkouts: finished) {
             // Free plan: questions get the simple on-phone answer (last time, targets); Pro answers anything.
             answer = store.offlineReply(text)
@@ -121,7 +131,7 @@ final class Assistant {
         recent.append(Exchange(q: text, a: answer, t: .now))
         recent = Array(recent.suffix(20))
         if let d = try? JSONEncoder().encode(recent) { UserDefaults.standard.set(d, forKey: "recent") }
-        reply = Reply(heard: text, text: answer, ops: ops, upsell: upsell, win: win)
+        reply = Reply(heard: text, text: answer, ops: ops, upsell: upsell, win: win, offerSmart: offerSmart)
         if !added.isEmpty { savedCount += 1 }
         if !quiet { Speaker.shared.say(win.isEmpty ? answer : answer + "\n" + win, force: force) }
         busy = false
