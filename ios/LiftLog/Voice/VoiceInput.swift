@@ -35,6 +35,8 @@ final class VoiceInput {
     var isListening: Bool { state == .listening }
     /// Exercise names the person has logged; given to the recognizer as hints.
     var hints: [String] = []
+    /// Which speech engine this app launch uses (nil = not decided yet). Fixed for the session.
+    private static var useModern: Bool?
 
     func toggle(onDone: @escaping (String) -> Void) async {
         if isListening { stop(send: true) } else { await start(onDone: onDone) }
@@ -53,8 +55,19 @@ final class VoiceInput {
             try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker, .allowBluetoothA2DP])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
 
+            let base = ["warm-up", "warm-up sets", "work sets", "sets", "reps", "pounds", "kilos", "light day", "undo",
+                        "bench press", "seated cable row", "cable row", "lat pulldown", "deadlift", "squat", "leg press",
+                        "tricep pushdown", "tricep extension", "bicep curls", "hammer curls", "lateral raises", "shoulder press",
+                        "incline dumbbell press", "Romanian deadlift", "face pulls", "pull-ups", "chin-ups", "dumbbell row"]
+            let words = Array((hints + base).prefix(100))
+
             // Prefer Apple's newer dictation engine (iOS 26+), the same family as keyboard dictation.
-            if #available(iOS 26.0, *), try await startModern() { return }
+            // The choice is made once per app launch: if its model finishes downloading mid-workout,
+            // the switch waits until next time, so recognition doesn't change in the middle of a session.
+            if #available(iOS 26.0, *), Self.useModern != false {
+                if try await startModern(words) { Self.useModern = true; return }
+                if Self.useModern == nil { Self.useModern = false }
+            }
 
             let req = SFSpeechAudioBufferRecognitionRequest()
             req.shouldReportPartialResults = true
@@ -62,11 +75,7 @@ final class VoiceInput {
             // Apple's server recognizer is far better in a noisy gym; it falls back to on-device when offline.
             req.requiresOnDeviceRecognition = false
             req.addsPunctuation = false
-            let base = ["warm-up", "warm-up sets", "work sets", "sets", "reps", "pounds", "kilos", "light day", "undo",
-                        "bench press", "seated cable row", "cable row", "lat pulldown", "deadlift", "squat", "leg press",
-                        "tricep pushdown", "tricep extension", "bicep curls", "hammer curls", "lateral raises", "shoulder press",
-                        "incline dumbbell press", "Romanian deadlift", "face pulls", "pull-ups", "chin-ups", "dumbbell row"]
-            req.contextualStrings = Array((hints + base).prefix(100))
+            req.contextualStrings = words
             request = req
 
             let input = engine.inputNode
@@ -103,9 +112,9 @@ final class VoiceInput {
     }
 
     @available(iOS 26.0, *)
-    private func startModern() async throws -> Bool {
+    private func startModern(_ words: [String]) async throws -> Bool {
         let m = ModernDictation()
-        guard await m.start(onText: { [weak self] text in self?.heard(text) }), let fmt = m.format else { return false }
+        guard await m.start(words: words, onText: { [weak self] text in self?.heard(text) }), let fmt = m.format else { return false }
         let input = engine.inputNode
         let inFmt = input.outputFormat(forBus: 0)
         guard inFmt.sampleRate > 0, inFmt.channelCount > 0, let conv = AVAudioConverter(from: inFmt, to: fmt) else { m.finish(); return false }

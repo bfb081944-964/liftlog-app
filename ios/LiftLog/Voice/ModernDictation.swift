@@ -39,13 +39,19 @@ final class ModernDictation {
     }
 
     /// Starts the engine. Returns false when it isn't ready on this phone yet; the caller then uses the old engine.
-    func start(onText: @escaping @MainActor (String) -> Void) async -> Bool {
+    func start(words: [String], onText: @escaping @MainActor (String) -> Void) async -> Bool {
         guard let loc = await Self.locale() else { return false }
         let tr = Self.makeTranscriber(loc)
         // Only use it once the model is on the phone; never make someone wait for a download mid-set.
         guard await AssetInventory.status(forModules: [tr]) == .installed else { Self.installInBackground(); return false }
         guard let fmt = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [tr]) else { return false }
         let an = SpeechAnalyzer(modules: [tr])
+        // Gym words and your own exercise names, so "seated cable row" isn't heard as "steak wrap".
+        if !words.isEmpty {
+            let ctx = AnalysisContext()
+            ctx.contextualStrings = [.general: Array(words.prefix(100))]
+            try? await an.setContext(ctx)
+        }
         let (stream, cont) = AsyncStream<AnalyzerInput>.makeStream()
         do { try await an.start(inputSequence: stream) } catch { cont.finish(); return false }
         analyzer = an; input = cont; format = fmt
