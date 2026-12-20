@@ -184,6 +184,55 @@ final class LiftStore {
         return w
     }
 
+    /// The latest workout can be picked up again if its last set was under 3 hours ago (e.g. Finish tapped by accident).
+    /// Older ones would be closed again straight away by the 3-hour auto-finish, so they're edited instead.
+    func canResume(_ w: Workout) -> Bool {
+        guard w.end != nil, w.id == finishedWorkouts.last?.id else { return false }
+        return Date.now.timeIntervalSince(w.lastActivity) < 3 * 3600
+    }
+
+    /// Re-opens a finished workout. Sets logged since (a new workout started by mistake) move into it.
+    @discardableResult
+    func resume(_ w: Workout) -> Bool {
+        guard canResume(w) else { return false }
+        if let a = active, a.id != w.id {
+            let moved = a.entries ?? []
+            a.entries = []
+            for e in moved { e.workout = w }
+            context.delete(a)
+        }
+        w.end = nil
+        w.autoFinished = false
+        finished = nil
+        focus = nil
+        selectedTab = 0
+        save()
+        return true
+    }
+
+    /// "resume my workout", "I'm not done", "keep going": re-opens the last workout. nil if it wasn't asked for.
+    func voiceResume(_ text: String) -> String? {
+        let low = text.lowercased()
+        guard RX.test("^\\s*(resume|reopen|re-open|continue|keep going|un-?finish|i'?m not (done|finished)|not (done|finished))( (my|the|this|last))?( workout)?\\s*[.!]?\\s*$", low) else { return nil }
+        if active != nil { return "Your workout is still going. Say your next set." }
+        guard let w = finishedWorkouts.last, resume(w) else {
+            return "That workout ended over 3 hours ago, so it can't be re-opened. You can still fix its sets in History."
+        }
+        return "Workout re-opened. Say your next set."
+    }
+
+    /// Adds one more set to a workout, copying the last set of that exercise (to adjust in the editor).
+    @discardableResult
+    func addSet(like e: SetEntry) -> SetEntry {
+        let n = SetEntry(exercise: e.exercise, date: e.date.addingTimeInterval(1), isWarmup: e.isWarmup, sets: 1,
+                         reps: e.reps, weight: e.weight, unit: e.unit)
+        n.minutes = e.minutes; n.distance = e.distance; n.distanceUnit = e.distanceUnit
+        context.insert(n)
+        n.workout = e.workout
+        save()
+        return n
+    }
+
     func checkAutoFinish() {
         if let w = active, Date.now.timeIntervalSince(w.lastActivity) > 3 * 3600 { finish(auto: true) }
     }
