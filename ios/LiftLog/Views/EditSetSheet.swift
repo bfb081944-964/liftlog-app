@@ -48,12 +48,12 @@ struct EditSetSheet: View {
                 }
                 }
                 Section {
-                    Button("Delete set", role: .destructive) {
-                        store.beginTurn()
-                        let t = store.delete(entry.id)
-                        let ops = store.endTurn()
-                        if let t { assistant.show("Deleted \(t).", ops: ops) }
+                    Button(role: .destructive) {
+                        let r = store.deleteSet(entry)
+                        assistant.show(r.text, ops: r.ops)
                         dismiss()
+                    } label: {
+                        Label(isNew ? "Remove this set" : "Delete set", systemImage: "trash").frame(maxWidth: .infinity)
                     }
                 }
             }
@@ -73,7 +73,7 @@ struct EditSetSheet: View {
                 minutes = entry.minutes ?? 0; distance = entry.distance ?? 0
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])   // full height, so Delete is never hidden below the fold
     }
 
     private func stepper(_ label: String, value: String, minus: @escaping () -> Void, plus: @escaping () -> Void) -> some View {

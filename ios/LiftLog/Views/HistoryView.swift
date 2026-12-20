@@ -61,6 +61,7 @@ struct WorkoutDetailView: View {
     let workout: Workout
     @State private var editing: SetEntry?
     @State private var newSet: SetEntry?
+    @State private var deletingExercise: String?
     @State private var confirmDelete = false
 
     var body: some View {
@@ -89,17 +90,27 @@ struct WorkoutDetailView: View {
             ForEach(uniqueNames(es), id: \.self) { ex in
                 let sets = es.filter { $0.exercise == ex }
                 Section(ex) {
-                    FlowLayout { ForEach(sets) { e in Button { editing = e } label: { SetChip(entry: e) }.buttonStyle(.plain) } }
-                        .padding(.vertical, 4)
+                    FlowLayout {
+                        ForEach(sets) { e in
+                            Button { editing = e } label: { SetChip(entry: e) }.buttonStyle(.plain)
+                                .contextMenu {
+                                    Button("Change set", systemImage: "pencil") { editing = e }
+                                    Button("Delete set", systemImage: "trash", role: .destructive) { _ = store.deleteSet(e); store.clearUndo() }
+                                }
+                        }
+                    }
+                    .padding(.vertical, 4)
                     if let last = sets.last {
                         Button { newSet = store.addSet(like: last) } label: { Label("Add a set", systemImage: "plus") }
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen)
                     }
+                    Button(role: .destructive) { deletingExercise = ex } label: { Label("Delete \(ex)", systemImage: "trash") }
+                        .font(.subheadline)
                 }
             }
             Section {
                 Toggle("Light day", isOn: Binding(get: { workout.isLight }, set: { store.setLight($0, workout: workout) }))
-            } footer: { Text("Light days stay in your history but don't change your targets. Tap a set to fix it, or add one you forgot.") }
+            } footer: { Text("Light days stay in your history but don't change your targets. Tap a set to change or delete it, or add one you forgot.") }
             Section {
                 Button("Delete workout", role: .destructive) { confirmDelete = true }
             }
@@ -108,6 +119,14 @@ struct WorkoutDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { EditSetSheet(entry: $0) }
         .sheet(item: $newSet) { EditSetSheet(entry: $0, isNew: true) }
+        .confirmationDialog("Delete \(deletingExercise ?? "") and all its sets from this workout?",
+                            isPresented: Binding(get: { deletingExercise != nil }, set: { if !$0 { deletingExercise = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete exercise", role: .destructive) {
+                if let ex = deletingExercise { _ = store.deleteExercise(ex, in: workout); store.clearUndo() }
+                deletingExercise = nil
+            }
+        }
         .confirmationDialog("Delete this workout and all its sets?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete workout", role: .destructive) { store.deleteWorkout(workout); dismiss() }
         }

@@ -29,6 +29,7 @@ struct WorkoutView: View {
     @Environment(Assistant.self) private var assistant
     @Query(sort: \Workout.start) private var workouts: [Workout]
     @State private var editing: SetEntry?
+    @State private var deletingExercise: String?
     @State private var expanded: Set<String> = []
     @State private var collapsed: Set<String> = []   // the newest card starts open; these were closed by tapping
     @State private var showSettings = false
@@ -54,6 +55,17 @@ struct WorkoutView: View {
             }
         }
         .sheet(item: $editing) { EditSetSheet(entry: $0) }
+        .confirmationDialog("Delete \(deletingExercise ?? "") and all its sets from this workout?",
+                            isPresented: Binding(get: { deletingExercise != nil }, set: { if !$0 { deletingExercise = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete exercise", role: .destructive) {
+                if let ex = deletingExercise, let w = store.active {
+                    let r = store.deleteExercise(ex, in: w)
+                    assistant.show(r.text, ops: r.ops)   // the reply card offers Undo
+                }
+                deletingExercise = nil
+            }
+        }
         .sheet(isPresented: $showSettings) { SettingsView() }
     }
 
@@ -107,10 +119,27 @@ struct WorkoutView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityHint("Then tap the mic and say the change")
+                        Menu {
+                            Button("Delete \(ex)", systemImage: "trash", role: .destructive) { deletingExercise = ex }
+                        } label: {
+                            Image(systemName: "ellipsis.circle").font(.body).foregroundStyle(.secondary)
+                                .frame(width: 32, height: 28).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("More for \(ex)")
                     }
                     BeatLine(exercise: ex, today: today, workout: w)
-                    FlowLayout { ForEach(today) { e in Button { editing = e } label: { SetChip(entry: e) }.buttonStyle(.plain) } }
-                    if !today.isEmpty { Text("Tap a set to change it").font(.caption).foregroundStyle(.secondary) }
+                    FlowLayout {
+                        ForEach(today) { e in
+                            Button { editing = e } label: { SetChip(entry: e) }.buttonStyle(.plain)
+                                .contextMenu {
+                                    Button("Change set", systemImage: "pencil") { editing = e }
+                                    Button("Delete set", systemImage: "trash", role: .destructive) {
+                                        let r = store.deleteSet(e); assistant.show(r.text, ops: r.ops)
+                                    }
+                                }
+                        }
+                    }
+                    if !today.isEmpty { Text("Tap a set to change or delete it").font(.caption).foregroundStyle(.secondary) }
                     TargetLines(exercise: ex, today: today, workout: w)
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
