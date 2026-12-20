@@ -11,7 +11,12 @@ struct SettingsView: View {
     @AppStorage("heightIn") private var heightIn = 0
     @AppStorage("bodyWeight") private var bodyWeight = 0.0
     @AppStorage("handsFreeMic") private var handsFree = true
-    @AppStorage("aiConsent") private var aiConsent = ""
+    @AppStorage("aiConsent") private var aiConsentReal = ""
+    @AppStorage("aiConsent.preview") private var aiConsentPreview = ""
+    private var aiConsent: String {
+        get { previewNewUser ? aiConsentPreview : aiConsentReal }
+        nonmutating set { if previewNewUser { aiConsentPreview = newValue } else { aiConsentReal = newValue } }
+    }
     @AppStorage("previewNewUser") private var previewNewUser = false
     @AppStorage("speakReplies") private var speak = Speaker.Mode.headphones.rawValue
     @State private var cloudNote: String?

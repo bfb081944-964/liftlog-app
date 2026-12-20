@@ -5,6 +5,9 @@ import SwiftUI
 struct WelcomeView: View {
     let done: () -> Void
     @State private var page = 0
+    /// The 4th page asks about smart voice, only if it hasn't been answered yet.
+    private let askAI = Assistant.consent.isEmpty
+    private var last: Int { askAI ? 3 : 2 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,17 +36,45 @@ struct WelcomeView: View {
                         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
                 }
                 .tag(2)
+                if askAI {
+                    card(icon: "sparkles",
+                         title: "Meet your AI coach",
+                         text: "Turn on smart voice and just talk. Fix mistakes by voice and ask about your training.") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            coachLine("“no, that was 8 reps”")
+                            coachLine("“what did I do on squats last time?”")
+                            coachLine("“how's my bench going?”")
+                            Text("Smart voice sends what you say, and the workout history needed to answer, to our server and to Anthropic's Claude AI. Nothing is stored on our server, and no name or account is sent. Change it any time in Settings.")
+                                .font(.caption).foregroundStyle(.secondary).padding(.top, 4)
+                        }
+                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    .tag(3)
+                }
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
             .indexViewStyle(.page(backgroundDisplayMode: .always))
 
-            Button {
-                if page < 2 { withAnimation { page += 1 } } else { done() }
-            } label: {
-                Text(page < 2 ? "Next" : "Start logging").fontWeight(.semibold).frame(maxWidth: .infinity).frame(height: 52)
+            if askAI && page == last {
+                VStack(spacing: 4) {
+                    Button { Assistant.setConsent(true); done() } label: {
+                        Text("Turn on smart voice").fontWeight(.semibold).frame(maxWidth: .infinity).frame(height: 52)
+                    }
+                    .buttonStyle(.borderedProminent).tint(.green)
+                    Button { Assistant.setConsent(false); done() } label: { Text("Use simple mode").frame(maxWidth: .infinity).frame(height: 40) }
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 24).padding(.bottom, 16).padding(.top, 8)
+            } else {
+                Button {
+                    if page < last { withAnimation { page += 1 } } else { done() }
+                } label: {
+                    Text(page < last ? "Next" : "Start logging").fontWeight(.semibold).frame(maxWidth: .infinity).frame(height: 52)
+                }
+                .buttonStyle(.borderedProminent).tint(.green)
+                .padding(.horizontal, 24).padding(.bottom, 24).padding(.top, 8)
             }
-            .buttonStyle(.borderedProminent).tint(.green)
-            .padding(.horizontal, 24).padding(.bottom, 24).padding(.top, 8)
         }
         .background(Color(.systemGroupedBackground))
     }
@@ -59,6 +90,11 @@ struct WelcomeView: View {
             Spacer(minLength: 40)
         }
         .padding(.horizontal, 28)
+    }
+
+    private func coachLine(_ t: String) -> some View {
+        Label { Text(t) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.okGreen) }
+            .font(.subheadline)
     }
 
     private func example(_ name: String, _ line: String, note: String) -> some View {

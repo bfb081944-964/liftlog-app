@@ -136,6 +136,7 @@ struct WorkoutView: View {
         // Always say what the app is for (NN/g: lead with what it does).
         Text("Log by voice, your gym notebook. Add a rep or a little weight each time.").font(.title3).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, -8)
         if !done.isEmpty { WeekGlance() }
+        SmartVoiceCard()
         if let last = done.last {
             Text("Last time").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
             NavigationLink { WorkoutDetailView(workout: last) } label: { WorkoutCard(workout: last) }.buttonStyle(.plain)
@@ -159,6 +160,7 @@ struct WorkoutView: View {
         let logEx = "Bench press, 10 reps at \(w) \(u)"
         let cardioEx = "Stationary bike, 50 minutes, 10 km"
         let askEx = "What did I do on bench last time?"
+        let coachEx = "How's my bench going?"
         Text("Tap the green mic and say").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8)
         VStack(alignment: .leading, spacing: 0) {
             // The three things you can do, each with equal weight (lifts, cardio, last time).
@@ -174,6 +176,12 @@ struct WorkoutView: View {
             row("clock.arrow.circlepath", "Ask about last time", example: askEx) {
                 if hasHistory { Task { await assistant.send(askEx) } }
                 else { assistant.show("After your first workout, I'll answer this with your sets and weights from last time, so you know what to add next.", heard: askEx) }
+            }
+            Divider().padding(.leading, 56)
+            row("sparkles", "Ask your coach", example: coachEx) {
+                if Assistant.consent != "yes" { assistant.offerSmartVoice(hasHistory ? coachEx : "") }
+                else if hasHistory { Task { await assistant.send(coachEx) } }
+                else { assistant.show("After a couple of workouts, I'll tell you how each lift is trending and what to aim for next.", heard: coachEx) }
             }
             (Text("Hands busy? ").foregroundStyle(Color.okGreen).fontWeight(.semibold) + Text("Say “Hey Siri, log a set in GymTalk”. It answers out loud.").foregroundStyle(.secondary))
                 .font(.footnote)
@@ -253,4 +261,38 @@ func uniqueNames<S: Sequence>(_ es: S) -> [String] where S.Element == SetEntry {
     var out: [String] = []
     for e in es where !out.contains(e.exercise) { out.append(e.exercise) }
     return out
+}
+
+
+/// Shown on the Workout page while smart voice is off, so people know the AI coach exists. Can be closed.
+struct SmartVoiceCard: View {
+    @Environment(Assistant.self) private var assistant
+    @AppStorage("hideSmartCard") private var hiddenReal = false
+    @AppStorage("hideSmartCard.preview") private var hiddenPreview = false
+    @AppStorage("previewNewUser") private var previewing = false
+    @AppStorage("aiConsent") private var consentReal = ""          // watched so the card hides the moment it's turned on
+    @AppStorage("aiConsent.preview") private var consentPreview = ""
+    var body: some View {
+        let hidden = previewing ? hiddenPreview : hiddenReal
+        let on = (previewing ? consentPreview : consentReal) == "yes"
+        if !on && !hidden {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "sparkles").font(.title3).foregroundStyle(Color.okGreen)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Smart voice is off").font(.headline)
+                    Text("Turn it on to ask questions like “how's my bench going?” and fix sets by voice.")
+                        .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Button("Turn on smart voice") { assistant.offerSmartVoice("") }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen).padding(.top, 2)
+                }
+                Spacer(minLength: 0)
+                Button { withAnimation { if previewing { hiddenPreview = true } else { hiddenReal = true } } } label: {
+                    Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                .accessibilityLabel("Hide")
+            }
+            .padding(14)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        }
+    }
 }
