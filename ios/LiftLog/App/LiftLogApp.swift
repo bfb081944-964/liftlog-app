@@ -55,6 +55,9 @@ struct RootView: View {
     @State private var pro: ProStore
     @State private var showWelcome = false
     @AppStorage("seenWelcome") private var seenWelcome = false
+    /// Test builds: show the app as a brand-new user sees it, on a separate empty copy. Real workouts aren't touched.
+    @AppStorage("previewNewUser") private var previewNewUser = false
+    @State private var preview: PreviewWorld?
     @Environment(\.scenePhase) private var phase
 
     init() {
@@ -73,24 +76,36 @@ struct RootView: View {
     }
 
     private var main: some View {
-        MainTabs()
-            .environment(store)
-            .environment(assistant)
+        let world = previewNewUser && ProStore.isTestBuild ? preview : nil
+        let s = world?.store ?? store
+        let a = world?.assistant ?? assistant
+        return MainTabs()
+            .modelContainer(world?.container ?? AppModel.shared.container)
+            .environment(s)
+            .environment(a)
             .environment(voice)
             .environment(pro)
+            .id(world == nil ? "real" : world!.id.uuidString)   // rebuild every screen when switching
+            .overlay(alignment: .top) { if world != nil { PreviewBanner { previewNewUser = false } } }
             .tint(.green)
             .sheet(isPresented: Binding(get: { pro.showPaywall }, set: { pro.showPaywall = $0 })) { PaywallView().environment(pro) }
-            .sheet(item: Binding(get: { store.finished }, set: { store.finished = $0 })) { w in
-                SummaryView(workout: w).environment(store).environment(pro)
+            .sheet(item: Binding(get: { s.finished }, set: { s.finished = $0 })) { w in
+                SummaryView(workout: w).environment(s).environment(pro)
             }
-            .sheet(isPresented: Binding(get: { assistant.askConsent }, set: { _ in })) {
-                AIConsentView { assistant.answerConsent($0) }.interactiveDismissDisabled()
+            .sheet(isPresented: Binding(get: { a.askConsent }, set: { _ in })) {
+                AIConsentView { a.answerConsent($0) }.interactiveDismissDisabled()
+            }
+            .onChange(of: previewNewUser) { _, on in
+                if on && ProStore.isTestBuild { startPreview() } else { preview = nil }
             }
             .onChange(of: phase) { _, p in if p == .active { store.checkAutoFinish(); AutoBackup.runIfDue(store) } }
             .fullScreenCover(isPresented: $showWelcome) { WelcomeView { seenWelcome = true; showWelcome = false } }
             .onAppear {
                 store.checkAutoFinish(); AutoBackup.runIfDue(store)
                 Milestones.prime(store)
+                if previewNewUser {
+                    if ProStore.isTestBuild { startPreview(); return } else { previewNewUser = false }
+                }
                 // Only brand-new users see the welcome; anyone with workouts already knows the app.
                 if !seenWelcome {
                     if store.loggedWorkouts().isEmpty { showWelcome = true } else { seenWelcome = true }
@@ -99,23 +114,97 @@ struct RootView: View {
     }
 }
 
+extension RootView {
+    /// A fresh, empty copy of the app's data for "Preview as a new user", then the welcome screens.
+    fileprivate func startPreview() {
+        preview = PreviewWorld(pro: pro)
+        Milestones.resetPreview()
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))   // let Settings close first
+            showWelcome = true
+        }
+    }
+}
+
+/// An in-memory store and assistant used only while previewing as a new user. Thrown away when it's turned off.
+@MainActor
+final class PreviewWorld {
+    let id = UUID()
+    let container: ModelContainer
+    let store: LiftStore
+    let assistant: Assistant
+    init(pro: ProStore) {
+        let schema = Schema([Workout.self, SetEntry.self, ExerciseInfo.self])
+        container = try! ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
+        store = LiftStore(context: container.mainContext)
+        assistant = Assistant(store: store, pro: pro)
+    }
+}
+
+struct PreviewBanner: View {
+    let stop: () -> Void
+    var body: some View {
+        Button(action: stop) {
+            HStack(spacing: 6) {
+                Image(systemName: "eye.fill")
+                Text("Previewing as a new user")
+                Text("· Turn off").fontWeight(.semibold)
+            }
+            .font(.caption).foregroundStyle(.white)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(Color.orange, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 2)
+        .accessibilityLabel("Previewing as a new user. Tap to turn off.")
+    }
+}
+
 /// One-time question before anything is sent to the AI (App Store guideline 5.1.2(i)).
+/// Says plainly what each choice gets you, and exactly what is sent where.
 struct AIConsentView: View {
     let answer: (Bool) -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Image(systemName: "waveform.and.mic").font(.largeTitle).foregroundStyle(Color.okGreen)
-            Text("Smart voice uses AI").font(.title2.weight(.bold))
-            Text("To understand what you say and answer questions like “what did I do last time?”, GymTalk sends your words, and the workout history needed to answer (exercises, sets, weights, dates), to our server and to Anthropic's Claude AI.")
-            Text("Nothing is stored on our server, and no name or account is sent. You can change this any time in Settings → Voice.")
-                .font(.subheadline).foregroundStyle(.secondary)
-            Spacer()
-            Button { answer(true) } label: { Text("Allow").fontWeight(.semibold).frame(maxWidth: .infinity).frame(height: 50) }
-                .buttonStyle(.borderedProminent).tint(.green)
-            Button { answer(false) } label: { Text("Use simple mode (no AI)").frame(maxWidth: .infinity).frame(height: 44) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Image(systemName: "waveform.and.mic").font(.largeTitle).foregroundStyle(Color.okGreen)
+                Text("Turn on smart voice?").font(.title2.weight(.bold))
+                VStack(alignment: .leading, spacing: 12) {
+                    row("Say it any way you like", "“did bench, three sets of ten at one thirty-five”")
+                    row("Fix mistakes by voice", "“no, that was 8 reps”")
+                    row("Ask about your training", "“what did I do on squats last time?”")
+                }
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                Text("Simple mode works without AI, but only understands plain sets like “bench 3 sets of 10 at 135”, and can't answer questions or fix sets by voice.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                Text("Smart voice sends what you say, and the workout history needed to answer (exercises, sets, weights, dates), to our server and to Anthropic's Claude AI. Nothing is stored on our server, and no name or account is sent. You can change this any time in Settings → Voice.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            .padding(24)
         }
-        .padding(24)
-        .presentationDetents([.medium, .large])
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 6) {
+                Button { answer(true) } label: { Text("Turn on smart voice").fontWeight(.semibold).frame(maxWidth: .infinity).frame(height: 52) }
+                    .buttonStyle(.borderedProminent).tint(.green)
+                Button { answer(false) } label: { Text("Use simple mode").frame(maxWidth: .infinity).frame(height: 40) }
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 8)
+            .background(.bar)
+        }
+        .presentationDetents([.large])
+    }
+
+    private func row(_ title: String, _ example: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.okGreen)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(example).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
