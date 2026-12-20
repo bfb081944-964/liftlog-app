@@ -119,6 +119,8 @@ extension RootView {
     fileprivate func startPreview() {
         preview = PreviewWorld(pro: pro)
         Milestones.resetPreview()
+        UserDefaults.standard.removeObject(forKey: "aiConsent.preview")
+        UserDefaults.standard.removeObject(forKey: "hideSmartCard.preview")
         Task {
             try? await Task.sleep(for: .milliseconds(700))   // let Settings close first
             showWelcome = true
