@@ -80,7 +80,10 @@ final class Assistant {
         var offerSmart = false
         let finished = store.finishedWorkouts.count
         let coach = LiftStore.isQuestion(text)
-        if let quick = store.fastLog(text) {
+        if let r = store.voiceResume(text) {
+            // "I'm not done" / "resume my workout": handled on the phone, no AI needed.
+            answer = r
+        } else if let quick = store.fastLog(text) {
             // Plain, clear sets are logged on the phone: instant, offline, no AI cost.
             answer = quick
         } else if Self.consent.isEmpty, !quiet {
