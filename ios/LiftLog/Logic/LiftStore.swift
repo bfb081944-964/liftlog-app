@@ -344,6 +344,25 @@ final class LiftStore {
         save()
     }
 
+    /// Deletes every set of one exercise in a workout, as one step that Undo brings back.
+    func deleteExercise(_ ex: String, in w: Workout) -> (text: String, ops: [Op]) {
+        let es = (w.entries ?? []).filter { $0.exercise == ex }
+        let n = es.reduce(0) { $0 + $1.setCount }
+        beginTurn()
+        for e in es { _ = delete(e.id) }
+        if focus == ex { focus = nil }
+        let ops = endTurn()
+        return ("Deleted \(ex) (\(n) set\(n == 1 ? "" : "s")).", ops)
+    }
+
+    /// Deletes one set, as one step that Undo brings back.
+    func deleteSet(_ e: SetEntry) -> (text: String, ops: [Op]) {
+        beginTurn()
+        let t = delete(e.id)
+        let ops = endTurn()
+        return ("Deleted " + (t ?? "the set") + ".", ops)
+    }
+
     func deleteWorkout(_ w: Workout) { context.delete(w); lastOps = []; save() }
 
     func setStyle(_ s: ProgressionStyle?, for ex: String?) {
