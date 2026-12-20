@@ -139,7 +139,11 @@ struct WorkoutView: View {
                                 }
                         }
                     }
-                    if !today.isEmpty { Text("Tap a set to change or delete it").font(.caption).foregroundStyle(.secondary) }
+                    // Teach it clearly while people are new, then get out of the way.
+                    if !today.isEmpty && store.finishedWorkouts.count < 3 {
+                        Label("Tap a set to change or delete it", systemImage: "pencil")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen)
+                    }
                     TargetLines(exercise: ex, today: today, workout: w)
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
