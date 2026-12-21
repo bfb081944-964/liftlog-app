@@ -157,11 +157,13 @@ enum Progress {
         case .reps:
             return t.minReps.map { "Stay at \(W) \(u), aim for \($0 + 1) reps." } ?? "Stay at \(W) \(u), add a rep per set."
         case .auto:
-            guard let r = t.minReps else { return "Try \(up) \(u), or stay at \(W) and add a rep." }
-            // Rep range follows how you train this lift: heavy (≤6), middle (7–9) or higher reps (10+).
-            let (lo, hi) = r <= 6 ? (4, 6) : r <= 9 ? (6, 10) : (lowReps, topReps)
-            if r >= hi { return "You hit \(r) reps, so try \(up) \(u) for \(lo)+." }
-            return "Stay at \(W) \(u), aim for \(r + 1) reps. Add weight at \(hi)."
+            guard let low = t.minReps, let best = t.maxReps else { return "Try \(up) \(u), or stay at \(W) and add a rep." }
+            // Rep range follows how you train this lift (your best set): heavy (≤6), middle (7–9) or higher reps (10+).
+            let (lo, hi) = best <= 6 ? (4, 6) : best <= 9 ? (6, 10) : (lowReps, topReps)
+            if low >= hi { return "You hit \(low) reps, so try \(up) \(u) for \(lo)+." }
+            // The best set reached the top but others didn't: bring every set up before adding weight.
+            if best >= hi { return "Stay at \(W) \(u) and get every set to \(hi) reps (your lowest was \(low)). Then add weight." }
+            return "Stay at \(W) \(u), aim for \(low + 1) reps. Add weight at \(hi)."
         }
     }
 
