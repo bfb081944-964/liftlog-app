@@ -2,14 +2,19 @@ import Charts
 import SwiftData
 import SwiftUI
 
-/// The Progress tab: Overview (this week, streak, report) · Lifts, picked with one segmented control at the top.
+/// The Progress tab: Overview (this week, streak, report) · Exercises (lifts and cardio), picked with one segmented control at the top.
 struct ProgressHub: View {
-    enum Page: String, CaseIterable, Identifiable { case dashboard = "Overview", lifts = "Lifts"; var id: String { rawValue } }
+    enum Page: String, CaseIterable, Identifiable {
+        case dashboard = "Overview", lifts = "Lifts"   // raw values are saved settings: keep them
+        var id: String { rawValue }
+        /// What the tab says: "Exercises", because it lists cardio too, not only lifts.
+        var title: String { self == .dashboard ? "Overview" : "Exercises" }
+    }
     @AppStorage("progressPage2") private var page: Page = .dashboard
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("View", selection: $page) { ForEach(Page.allCases) { Text($0.rawValue).tag($0) } }
+            Picker("View", selection: $page) { ForEach(Page.allCases) { Text($0.title).tag($0) } }
                 .pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 8)
             switch page {
             case .dashboard: OverviewView()

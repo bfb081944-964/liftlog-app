@@ -35,7 +35,7 @@ struct LiftsView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Every exercise you log gets its own page with a chart, your best and what to beat next time.")
                         .font(.subheadline).foregroundStyle(.secondary)
-                    SamplePreview(caption: "Your lifts show here after your first workout") { CardBox { SampleTrendChart() } }
+                    SamplePreview(caption: "Your exercises show here after your first workout") { CardBox { SampleTrendChart() } }
                     Spacer()
                 }
                 .padding(16)
