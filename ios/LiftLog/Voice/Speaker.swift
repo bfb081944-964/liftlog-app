@@ -27,6 +27,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         guard force || m == .always || (m == .headphones && Self.headphonesConnected) else { return }
         let line = Self.speakable(text)
         guard !line.isEmpty else { return }
+        // Never switch the audio over while the mic is listening.
+        guard !VoiceInput.micActive else { return }
         let s = AVAudioSession.sharedInstance()
         try? s.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? s.setActive(true)
@@ -39,8 +41,11 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     func stop() { synth.stopSpeaking(at: .immediate) }
 
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
-        // Give the music its full volume back.
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        // Give the music its full volume back, unless the mic has started listening since.
+        Task { @MainActor in
+            guard !VoiceInput.micActive else { return }
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
     /// "✓ Bench press: 155 × 6 lb." -> "Bench press: 155 pounds for 6."

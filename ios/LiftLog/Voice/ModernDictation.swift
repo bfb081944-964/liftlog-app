@@ -79,6 +79,12 @@ final class ModernDictation {
     func finish() {
         input?.finish(); input = nil
         let an = analyzer; analyzer = nil
-        Task { try? await an?.finalizeAndFinishThroughEndOfInput() }
+        let results = resultsTask; resultsTask = nil
+        // Finish this listen fully, so old ones don't pile up and slow the engine down over a workout.
+        Task {
+            try? await an?.finalizeAndFinishThroughEndOfInput()
+            try? await Task.sleep(for: .seconds(2))
+            results?.cancel()
+        }
     }
 }

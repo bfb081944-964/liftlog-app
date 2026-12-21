@@ -19,7 +19,12 @@ final class VoiceInput {
     static let pause: Double = 3.0
 
     private let recognizer = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
-    private let engine = AVAudioEngine()
+    /// A fresh audio engine for every listen: one reused all workout goes stale after the audio route changes
+    /// (music, spoken replies, headphones), and recognition gets worse and worse.
+    private var engine = AVAudioEngine()
+    /// True while the mic is on, so a spoken reply finishing can't switch the audio off under it.
+    static var micActive = false
+    private var observers: [NSObjectProtocol] = []
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var silence: Task<Void, Never>?
@@ -47,6 +52,10 @@ final class VoiceInput {
         guard let recognizer, recognizer.isAvailable else { state = .unavailable; return }
         self.onDone = onDone
         transcript = ""
+        // Stop any reply being read out, so it doesn't fight the mic for the audio.
+        Speaker.shared.stop()
+        engine = AVAudioEngine()
+        Self.micActive = true
         do {
             let session = AVAudioSession.sharedInstance()
             // No .allowBluetooth: that puts AirPods into phone-call mode, which stops music and records through the
@@ -88,6 +97,7 @@ final class VoiceInput {
             engine.prepare()
             try engine.start()
             state = .listening
+            watch()
             armSilence(seconds: 8, countdown: false)   // nothing said at all: give up after 8 s
 
             task = recognizer.recognitionTask(with: req) { [weak self] result, error in
@@ -106,6 +116,7 @@ final class VoiceInput {
             }
         } catch {
             stop(send: false)
+            Self.micActive = false
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             state = .unavailable
         }
@@ -125,6 +136,7 @@ final class VoiceInput {
         engine.prepare()
         do { try engine.start() } catch { input.removeTap(onBus: 0); m.finish(); modern = nil; return false }
         state = .listening
+        watch()
         armSilence(seconds: 8, countdown: false)   // nothing said at all: give up after 8 s
         return true
     }
@@ -136,8 +148,28 @@ final class VoiceInput {
         armSilence(seconds: Self.pause, countdown: true)
     }
 
+    /// If the audio changes under the mic (headphones, a call, Siri, another app), finish with what was heard
+    /// instead of carrying on with a mic that has quietly stopped working.
+    private func watch() {
+        unwatch()
+        let nc = NotificationCenter.default
+        let end: @Sendable (Notification) -> Void = { [weak self] _ in Task { @MainActor in self?.stop(send: true) } }
+        observers = [
+            nc.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main, using: end),
+            nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main, using: end),
+            nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main, using: end),
+        ]
+    }
+
+    private func unwatch() {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers = []
+    }
+
     func stop(send: Bool) {
         guard isListening || engine.isRunning else { return }
+        unwatch()
+        Self.micActive = false
         silence?.cancel()
         if #available(iOS 26.0, *), let m = modern as? ModernDictation { m.finish() }
         modern = nil
