@@ -56,6 +56,12 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(LiftLog.Progress.suggest("Bench press", es, style: .auto), "You hit 12 reps, so try 130 lb for 8+.")
         XCTAssertEqual(LiftLog.Progress.suggest("Bench press", es, style: .reps), "Stay at 125 lb, aim for 13 reps.")
         XCTAssertEqual(LiftLog.Progress.suggest("Squat", es, style: .weight), "Try 135 lb for 3 sets of 12.")
+        // Best set at the top of the range, others below: don't say "add weight at 10" after a 12-rep set.
+        let mixed: [SetLike] = [S(reps: 12, weight: 90), S(reps: 9, weight: 90), S(reps: 10, weight: 90)]
+        XCTAssertEqual(LiftLog.Progress.suggest("Tricep pushdown", mixed, style: .auto),
+                       "Stay at 90 lb and get every set to 12 reps (your lowest was 9). Then add weight.")
+        let steady: [SetLike] = [S(setCount: 3, reps: 9, weight: 90)]
+        XCTAssertEqual(LiftLog.Progress.suggest("Tricep pushdown", steady, style: .auto), "Stay at 90 lb, aim for 10 reps. Add weight at 10.")
     }
 
     func testCompare() {
