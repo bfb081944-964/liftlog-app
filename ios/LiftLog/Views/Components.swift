@@ -44,13 +44,13 @@ struct SetChip: View {
             if entry.setCount > 1 { Text("× \(entry.setCount) sets").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
             }
         }
-        .padding(.leading, 12).padding(.trailing, 18).padding(.vertical, 8)
+        .padding(.leading, 12).padding(.trailing, 22).padding(.vertical, 8)
         .frame(minHeight: 44)
         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
         // Looks like something you can tap: a thin outline and a small pencil in the corner.
         .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1) }
         .overlay(alignment: .topTrailing) {
-            Image(systemName: "pencil").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary).padding(5)
+            Image(systemName: "pencil").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.okGreen).padding(5)
         }
         .accessibilityLabel((entry.isWarmup ? "Warm-up, " : "") + LiftStore.text(entry))
         .accessibilityHint("Tap to change or delete")

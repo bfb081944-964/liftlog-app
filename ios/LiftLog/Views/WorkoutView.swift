@@ -30,6 +30,7 @@ struct WorkoutView: View {
     @Query(sort: \Workout.start) private var workouts: [Workout]
     @State private var editing: SetEntry?
     @State private var deletingExercise: String?
+    @AppStorage("editedASet") private var editedASet = false
     @State private var expanded: Set<String> = []
     @State private var collapsed: Set<String> = []   // the newest card starts open; these were closed by tapping
     @State private var showSettings = false
@@ -139,9 +140,9 @@ struct WorkoutView: View {
                                 }
                         }
                     }
-                    // Teach it clearly while people are new, then get out of the way.
-                    if !today.isEmpty && store.finishedWorkouts.count < 3 {
-                        Label("Tap a set to change or delete it", systemImage: "pencil")
+                    // Teach it until they've edited a set once, then get out of the way.
+                    if !today.isEmpty && !editedASet {
+                        Label("Tap a set to change the weight or reps, or delete it", systemImage: "pencil")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen)
                     }
                     TargetLines(exercise: ex, today: today, workout: w)

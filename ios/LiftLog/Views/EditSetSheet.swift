@@ -69,6 +69,7 @@ struct EditSetSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.fontWeight(.semibold) }
             }
             .onAppear {
+                UserDefaults.standard.set(true, forKey: "editedASet")   // they've found it: stop showing the hint
                 weight = entry.weight ?? 0; reps = entry.reps ?? 0; sets = entry.setCount; warmup = entry.isWarmup
                 minutes = entry.minutes ?? 0; distance = entry.distance ?? 0
             }
