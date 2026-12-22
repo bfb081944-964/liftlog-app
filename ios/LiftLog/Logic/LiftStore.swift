@@ -518,7 +518,7 @@ final class LiftStore {
         case "start_or_finish":
             if (input["action"] as? String) == "start" { let w = startWorkout(); return ["started": true, "title": title(w)] as [String: Any] }
             guard let w = finish() else { return ["finished": false, "reason": "no workout running"] as [String: Any] }
-            return ["finished": true, "minutes": Int((w.end ?? .now).timeIntervalSince(w.start) / 60)] as [String: Any]
+            return ["finished": true, "minutes": Int(w.duration / 60)] as [String: Any]
         case "set_progression":
             guard let s = ProgressionStyle(rawValue: input["style"] as? String ?? "") else { return ["ok": false] }
             let ex = (input["exercise"] as? String).map { find($0) ?? resolve($0)?.name ?? $0 }

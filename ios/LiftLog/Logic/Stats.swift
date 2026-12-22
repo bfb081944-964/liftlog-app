@@ -97,7 +97,7 @@ extension LiftStore {
             }
             if es.contains(where: { $0.isCardio }) { s.cardioSessions += 1 }
             let b = beat(w); s.beat.n += b.n; s.beat.b += b.b
-            s.time += max(0, (w.end ?? w.lastActivity).timeIntervalSince(w.start))
+            s.time += w.duration
         }
         s.groups = g.sorted { $0.value > $1.value }.map { GroupCount(group: $0.key, sets: $0.value) }
         s.sets = g.values.reduce(0, +)
@@ -109,4 +109,16 @@ extension LiftStore {
         let m = Int((t / 60).rounded())
         return m < 60 ? "\(m) min" : "\(m / 60)h" + (m % 60 > 0 ? " \(m % 60)m" : "")
     }
+}
+
+extension Workout {
+    /// How long the workout took: the clock from first to last set, but never less than the cardio
+    /// minutes logged in it ("bike, 30 minutes" said in one go is a 30 minute workout, not 1 minute).
+    var duration: TimeInterval {
+        let clock = max(0, (end ?? lastActivity).timeIntervalSince(start))
+        let cardio = (entries ?? []).filter(\.isCardio).reduce(0.0) { $0 + ($1.minutes ?? 0) * 60 }
+        return max(clock, cardio)
+    }
+    /// Whole minutes for display, at least 1.
+    var minutesText: String { "\(max(1, Int((duration / 60).rounded()))) min" }
 }
