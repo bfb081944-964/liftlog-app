@@ -175,7 +175,8 @@ struct ReportSection: View {
 
     var body: some View {
         let _ = store.revision
-        let from = Date.now.addingTimeInterval(-Double(days) * 86400)
+        // "7 days" = today and the 6 days before it, so the dates shown span exactly 7 days.
+        let from = Calendar.current.date(byAdding: .day, value: -(days - 1), to: Calendar.current.startOfDay(for: .now)) ?? .now
         let bests = store.bests().filter { $0.date >= from }
         let unlocked = pro.unlocked(finishedWorkouts: store.finishedWorkouts.count)
         SectionLabel(text: "Report")

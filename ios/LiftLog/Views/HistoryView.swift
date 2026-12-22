@@ -34,7 +34,7 @@ struct HistoryView: View {
     private func detail(_ w: Workout) -> String {
         let n = Set(w.sortedEntries.map(\.exercise)).count
         var s = "\(store.day(w.start)) · \(n) exercise\(n > 1 ? "s" : "")"
-        if let e = w.end { s += " · \(max(1, Int(e.timeIntervalSince(w.start) / 60))) min" }
+        if w.end != nil { s += " · " + w.minutesText }
         if w.autoFinished { s += " · auto-finished" }
         return s
     }
@@ -78,7 +78,7 @@ struct WorkoutDetailView: View {
         let es = workout.sortedEntries
         List {
             Section {
-                Text(workout.start.formatted(date: .complete, time: .shortened) + (workout.end.map { " · \(max(1, Int($0.timeIntervalSince(workout.start) / 60))) min" } ?? ""))
+                Text(workout.start.formatted(date: .complete, time: .shortened) + (workout.end != nil ? " · " + workout.minutesText : ""))
                     .font(.subheadline).foregroundStyle(.secondary)
                 if store.canResume(workout) {
                     Button { if store.resume(workout) { dismiss() } } label: {
@@ -199,7 +199,7 @@ struct SummaryView: View {
                 }
                 Section {
                     HStack {
-                        stat("Time", "\(max(1, Int((workout.end ?? .now).timeIntervalSince(workout.start) / 60))) min")
+                        stat("Time", workout.minutesText)
                         stat("Exercises", "\(names.count)")
                         stat("Work sets", "\(Progress.expand(es.filter { !$0.isWarmup }).count)")
                     }
