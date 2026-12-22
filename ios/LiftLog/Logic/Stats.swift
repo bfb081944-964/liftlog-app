@@ -119,6 +119,14 @@ extension Workout {
         let cardio = (entries ?? []).filter(\.isCardio).reduce(0.0) { $0 + ($1.minutes ?? 0) * 60 }
         return max(clock, cardio)
     }
-    /// Whole minutes for display, at least 1.
-    var minutesText: String { "\(max(1, Int((duration / 60).rounded()))) min" }
+    /// Under 2 minutes means it was logged in one go, so the time says nothing about the workout.
+    var isQuickLog: Bool { duration < 120 }
+    /// "45 min", or "1 set logged" when it was logged in one go.
+    var minutesText: String {
+        if isQuickLog {
+            let n = (entries ?? []).reduce(0) { $0 + $1.setCount }
+            return n == 1 ? "1 set logged" : "\(n) sets logged"
+        }
+        return "\(Int((duration / 60).rounded())) min"
+    }
 }
