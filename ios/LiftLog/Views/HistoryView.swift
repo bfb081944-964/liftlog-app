@@ -199,7 +199,7 @@ struct SummaryView: View {
                 }
                 Section {
                     HStack {
-                        stat("Time", workout.minutesText)
+                        stat("Time", workout.isQuickLog ? "–" : workout.minutesText)
                         stat("Exercises", "\(names.count)")
                         stat("Work sets", "\(Progress.expand(es.filter { !$0.isWarmup }).count)")
                     }
