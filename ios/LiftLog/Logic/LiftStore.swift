@@ -21,13 +21,16 @@ final class LiftStore {
     /// Set when a workout is finished, to show the summary.
     var finished: Workout?
 
-    var unit: WeightUnit { didSet { UserDefaults.standard.set(unit.rawValue, forKey: "unit") } }
-    var defaultStyle: ProgressionStyle { didSet { UserDefaults.standard.set(defaultStyle.rawValue, forKey: "progression") } }
+    var unit: WeightUnit { didSet { UserDefaults.standard.set(unit.rawValue, forKey: "unit" + keySuffix) } }
+    var defaultStyle: ProgressionStyle { didSet { UserDefaults.standard.set(defaultStyle.rawValue, forKey: "progression" + keySuffix) } }
+    /// ".preview" for the preview-as-a-new-user store, so changing settings there never touches the real ones.
+    let keySuffix: String
 
-    init(context: ModelContext) {
+    init(context: ModelContext, keySuffix: String = "") {
         self.context = context
-        unit = WeightUnit(rawValue: UserDefaults.standard.string(forKey: "unit") ?? "") ?? .lb
-        defaultStyle = ProgressionStyle(rawValue: UserDefaults.standard.string(forKey: "progression") ?? "") ?? .auto
+        self.keySuffix = keySuffix
+        unit = WeightUnit(rawValue: UserDefaults.standard.string(forKey: "unit" + keySuffix) ?? "") ?? .lb
+        defaultStyle = ProgressionStyle(rawValue: UserDefaults.standard.string(forKey: "progression" + keySuffix) ?? "") ?? .auto
     }
 
     // MARK: Reading
@@ -197,9 +200,10 @@ final class LiftStore {
         guard canResume(w) else { return false }
         if let a = active, a.id != w.id {
             let moved = a.entries ?? []
-            a.entries = []
             for e in moved { e.workout = w }
-            context.delete(a)
+            // Save the move first, so deleting the empty workout can never take the moved sets with it.
+            try? context.save()
+            if (a.entries ?? []).isEmpty { context.delete(a) }
         }
         w.end = nil
         w.autoFinished = false
@@ -375,7 +379,9 @@ final class LiftStore {
 
     /// "Same as" or rename: moves history and remembers the old name as an alias.
     func merge(_ from: String, into to: String) {
-        let target = to.trimmingCharacters(in: .whitespaces)
+        let typed = to.trimmingCharacters(in: .whitespaces)
+        // "bench press" typed on the Flat bench page means the existing "Bench press", not a third exercise.
+        let target = knownNames.first { $0.caseInsensitiveCompare(typed) == .orderedSame } ?? find(typed) ?? Exercises.canonical(typed)
         guard !target.isEmpty, target != from else { return }
         for e in allEntries() where e.exercise == from { e.exercise = target }
         let old = info(from)
@@ -593,10 +599,14 @@ final class LiftStore {
         }.filter { $0.hasData && $0.exercise != nil }
         // A question is answered below, never logged ("should I do 150 for 6 on bench today?").
         let asking = Self.isQuestion(text) || RX.test("^\\s*(should|could|can|what|how|when|why|which)\\b", low)
-        if !asking, items.isEmpty, RX.test("\\d", low) {
+        if !asking, items.isEmpty, RX.test("\\d", OfflineParser.digits(low)) {
             return "I didn't catch the exercise. Say it like “bench press, 10 reps at 135”."
         }
-        if !asking, !items.isEmpty, RX.test("\\d", low) {
+        if !asking, !items.isEmpty, RX.test("\\d", OfflineParser.digits(low)) {
+            // Never save a guess: if any number said wasn't understood, ask again instead.
+            guard Self.usesEveryNumber(text, items) else {
+                return "I didn't catch all the numbers. Say it like “bench press, 8 reps at 135”."
+            }
             return add(items, raw: text).map { r in
                 if let bad = r["not_saved"] as? String {
                     return "Didn’t save \(r["exercise"] as? String ?? "that"): " + bad.replacingOccurrences(of: "Not saved: ", with: "").replacingOccurrences(of: " Ask the user to say it again.", with: "") + " Say it again?"

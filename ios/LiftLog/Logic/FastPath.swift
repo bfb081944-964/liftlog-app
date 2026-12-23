@@ -28,16 +28,20 @@ extension LiftStore {
             if let ex = it.exercise, sessions(ex).contains(where: { s in s.entries.contains { ($0.weight ?? 0) > 0 } }) { return nil }
         }
         // Every number said must have been used, so nothing is silently dropped.
-        var t = " " + low + " "
-        for (w, n) in OfflineParser.numberWords { t = RX.replace("\\b\(w)\\b", in: t, with: String(n)) }
-        let said = RX.all("\\d+(?:\\.\\d+)?", t).count
-        let used = items.reduce(0) { n, it in
-            n + [it.sets != nil, it.reps != nil, it.weight != nil, it.setNumber != nil, it.minutes != nil, it.distance != nil].filter { $0 }.count
-        }
-        guard said <= used else { return nil }
+        guard Self.usesEveryNumber(text, items) else { return nil }
         if items.contains(where: { Self.rangeProblem($0) != nil }) { return nil }
         let results = add(items, raw: text)
         guard !results.isEmpty else { return nil }
         return "Saved."   // the assistant turns this into "✓ Bench press: 155 lb × 6." per exercise
+    }
+
+    /// True when every number said ended up in a logged item, so nothing was silently dropped or misread.
+    nonisolated static func usesEveryNumber(_ text: String, _ items: [LoggedItem]) -> Bool {
+        let t = OfflineParser.digits(" " + text.lowercased().replacingOccurrences(of: "-", with: " ") + " ")
+        let said = RX.all("\\d+(?:\\.\\d+)?", t).count
+        let used = items.reduce(0) { n, it in
+            n + [it.sets != nil, it.reps != nil, it.weight != nil, it.setNumber != nil, it.minutes != nil, it.distance != nil].filter { $0 }.count
+        }
+        return said <= used
     }
 }

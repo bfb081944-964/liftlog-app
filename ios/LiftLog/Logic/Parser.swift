@@ -20,15 +20,59 @@ struct LoggedItem: Equatable {
 
 /// Offline reader for simple phrases, used when Claude can't be reached.
 enum OfflineParser {
-    static let numberWords: [String: Int] = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
-                                             "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50]
+    static let numberWords: [String: Int] = ["zero": 0, "oh": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+                                             "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+                                             "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+                                             "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90]
+
+    /// Spoken numbers to digits, the way people say weights: "twenty five" → 25, "one thirty five" → 135,
+    /// "two twenty five" → 225, "one fifteen" → 115, "one oh five" → 105, "one hundred and five" → 105.
+    /// Separate numbers stay separate: "three sets of ten" → "3 sets of 10". ("oh" counts only inside a number.)
+    static func digits(_ raw: String) -> String {
+        let tokens = raw.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        var out: [String] = []
+        var i = 0
+        func val(_ k: Int) -> Int? {
+            guard k < tokens.count else { return nil }
+            let w = tokens[k].lowercased().trimmingCharacters(in: .punctuationCharacters)
+            return w == "oh" ? nil : numberWords[w]
+        }
+        func isOh(_ k: Int) -> Bool { k < tokens.count && tokens[k].lowercased().trimmingCharacters(in: .punctuationCharacters) == "oh" }
+        func isWord(_ k: Int, _ w: String) -> Bool { k < tokens.count && tokens[k].lowercased().trimmingCharacters(in: .punctuationCharacters) == w }
+        /// Reads a tens group at k: "thirty five" → (35, 2), "fifteen" → (15, 1), "five" → (5, 1).
+        func twoDigit(_ k: Int) -> (Int, Int)? {
+            guard let a = val(k) else { return nil }
+            if a >= 20, a % 10 == 0, let b = val(k + 1), (1...9).contains(b) { return (a + b, 2) }
+            return (a, 1)
+        }
+        while i < tokens.count {
+            guard let a = val(i) else { out.append(tokens[i]); i += 1; continue }
+            // "one hundred (and) five"
+            if (1...9).contains(a), isWord(i + 1, "hundred") {
+                var n = a * 100, used = 2
+                if isWord(i + 2, "and"), let p = twoDigit(i + 3) { n += p.0; used = 3 + p.1 }
+                else if let p = twoDigit(i + 2) { n += p.0; used = 2 + p.1 }
+                out.append(String(n)); i += used; continue
+            }
+            // "one oh five" → 105
+            if (1...9).contains(a), isOh(i + 1), let b = val(i + 2), (1...9).contains(b) { out.append(String(a * 100 + b)); i += 3; continue }
+            // "one thirty five", "two twenty five", "three fifteen" → hundreds when a single digit is followed by a tens group
+            if (1...4).contains(a), let b = val(i + 1), b >= 20, b % 10 == 0, let p = twoDigit(i + 1) {
+                out.append(String(a * 100 + p.0)); i += 1 + p.1; continue
+            }
+            if (1...2).contains(a), let b = val(i + 1), (10...19).contains(b) { out.append(String(a * 100 + b)); i += 2; continue }
+            let p = twoDigit(i) ?? (a, 1)
+            out.append(String(p.0)); i += p.1
+        }
+        return out.joined(separator: " ")
+    }
     static let ordinals: [String: Int] = ["first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6]
     static let filler = "\\b(i|i've|ive|just|did|do|done|doing|my|a|an|the|of|at|with|for|on|um|uh|okay|ok|so|now|today|sets?|reps?|pounds?|lbs?|kgs?|x|each|number|bodyweight|body weight|went|made|got|then|after|that|those|in|minutes?|mins?|km|miles?)\\b"
 
     static func chunk(_ raw: String, defaultUnit: WeightUnit, resolve: (String) -> String?) -> LoggedItem? {
         var t = " " + raw.lowercased().replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: "#", with: " ") + " "
         t = RX.replace("[!?]", in: t, with: " ")
-        for (w, n) in numberWords { t = RX.replace("\\b\(w)\\b", in: t, with: String(n)) }
+        t = digits(t)
         var it = LoggedItem()
         func cut(_ s: String) { if let r = t.range(of: s) { t.replaceSubrange(r, with: " ") } }
         // Cardio: hours / minutes / seconds and km / miles.

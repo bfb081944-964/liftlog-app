@@ -159,7 +159,7 @@ enum Progress {
         case .auto:
             guard let low = t.minReps, let best = t.maxReps else { return "Try \(up) \(u), or stay at \(W) and add a rep." }
             // Rep range follows how you train this lift (your best set): heavy (≤6), middle (7–9) or higher reps (10+).
-            let (lo, hi) = best <= 6 ? (4, 6) : best <= 9 ? (6, 10) : (lowReps, topReps)
+            let (lo, hi) = best <= 6 ? (4, 6) : best <= 10 ? (6, 10) : (lowReps, topReps)
             if low >= hi { return "You hit \(low) reps, so try \(up) \(u) for \(lo)+." }
             // The best set reached the top but others didn't: bring every set up before adding weight.
             if best >= hi { return "Stay at \(W) \(u) and get every set to \(hi) reps (your lowest was \(low)). Then add weight." }

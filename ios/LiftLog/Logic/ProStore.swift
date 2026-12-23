@@ -59,7 +59,8 @@ final class ProStore {
         for await result in Transaction.currentEntitlements {
             guard case .verified(let t) = result, t.revocationDate == nil else { continue }
             if t.productID == Self.legacyID { owned = true }
-            if t.productID == Self.productID, (t.expirationDate ?? .distantFuture) > .now { owned = true }
+            // currentEntitlements already leaves out expired subscriptions; it keeps ones in Apple's billing grace period.
+            if t.productID == Self.productID { owned = true }
         }
         setPro(owned)
     }
