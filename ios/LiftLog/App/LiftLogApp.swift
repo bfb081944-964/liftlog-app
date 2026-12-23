@@ -98,7 +98,11 @@ struct RootView: View {
             .onChange(of: previewNewUser) { _, on in
                 if on && ProStore.isTestBuild { startPreview() } else { preview = nil }
             }
-            .onChange(of: phase) { _, p in if p == .active { store.checkAutoFinish(); AutoBackup.runIfDue(store) } }
+            .onChange(of: phase) { _, p in
+                if p == .active { store.checkAutoFinish(); AutoBackup.runIfDue(store) }
+                // The mic can't keep listening in the background; stop cleanly instead of showing a dead mic.
+                if p == .background { voice.stop(send: false) }
+            }
             .fullScreenCover(isPresented: $showWelcome) { WelcomeView { seenWelcome = true; showWelcome = false } }
             .onAppear {
                 store.checkAutoFinish(); AutoBackup.runIfDue(store)
@@ -138,7 +142,10 @@ final class PreviewWorld {
     init(pro: ProStore) {
         let schema = Schema([Workout.self, SetEntry.self, ExerciseInfo.self])
         container = try! ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
-        store = LiftStore(context: container.mainContext)
+        // A new user starts with the defaults, and their settings stay separate from the real ones.
+        UserDefaults.standard.removeObject(forKey: "unit.preview")
+        UserDefaults.standard.removeObject(forKey: "progression.preview")
+        store = LiftStore(context: container.mainContext, keySuffix: ".preview")
         assistant = Assistant(store: store, pro: pro)
     }
 }
