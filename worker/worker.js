@@ -628,7 +628,8 @@ export default {
       const s = settings(env);
       if (Math.random() < 0.01 && ctx && ctx.waitUntil) {
         const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
-        ctx.waitUntil(env.DB.prepare("DELETE FROM counts WHERE day < ?1").bind(weekAgo).run());
+        // Only daily rows (YYYY-MM-DD): the monthly total ("YYYY-MM") sorts before them and must survive.
+        ctx.waitUntil(env.DB.prepare("DELETE FROM counts WHERE day < ?1 AND length(day) = 10").bind(weekAgo).run());
       }
       if (url.pathname === "/v1/register") return await register(request, env, s);
       if (url.pathname === "/v1/chat") return await chat(request, env, s, ctx);
