@@ -81,6 +81,17 @@ final class LogicTests: XCTestCase {
         XCTAssertFalse(LiftStore.isQuestion("stationary bike 50 minutes 10 km"))
     }
 
+    func testSpokenNumbers() {
+        XCTAssertEqual(OfflineParser.digits("bench one thirty five for eight"), "bench 135 for 8")
+        XCTAssertEqual(OfflineParser.digits("three sets of ten at twenty five"), "3 sets of 10 at 25")
+        XCTAssertEqual(OfflineParser.digits("squat two twenty five for five"), "squat 225 for 5")
+        XCTAssertEqual(OfflineParser.digits("one oh five for ten"), "105 for 10")
+        XCTAssertEqual(OfflineParser.digits("one hundred and five for ten"), "105 for 10")
+        XCTAssertEqual(OfflineParser.digits("10 reps at 135"), "10 reps at 135")
+        let a = OfflineParser.parse("bench press one thirty five for eight", defaultUnit: .lb, resolve: resolve)
+        XCTAssertEqual(a.first?.weight, 135); XCTAssertEqual(a.first?.reps, 8)
+    }
+
     func testCardioAndShorthand() {
         let a = OfflineParser.parse("stationary bike 50 minutes 10 km", defaultUnit: .lb, resolve: resolve)
         XCTAssertEqual(a.count, 1); XCTAssertEqual(a[0].minutes, 50); XCTAssertEqual(a[0].distance, 10); XCTAssertNil(a[0].weight)
