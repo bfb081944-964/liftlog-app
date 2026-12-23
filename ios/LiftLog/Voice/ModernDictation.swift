@@ -10,6 +10,8 @@ final class ModernDictation {
     private var input: AsyncStream<AnalyzerInput>.Continuation?
     private var resultsTask: Task<Void, Never>?
     private(set) var format: AVAudioFormat?
+    /// Where the audio thread sends sound. Safe to use from any thread, even after finish().
+    var sink: AsyncStream<AnalyzerInput>.Continuation? { input }
 
     private static func locale() async -> Locale? {
         let supported = await DictationTranscriber.supportedLocales
@@ -72,9 +74,6 @@ final class ModernDictation {
         }
         return true
     }
-
-    /// Called from the audio thread with buffers already in `format`.
-    func feed(_ buffer: AVAudioPCMBuffer) { input?.yield(AnalyzerInput(buffer: buffer)) }
 
     func finish() {
         input?.finish(); input = nil
