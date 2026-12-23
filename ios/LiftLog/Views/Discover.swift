@@ -135,7 +135,7 @@ enum Milestone: String, CaseIterable, Identifiable {
         case .streak: "You hit your weekly goal. Hit it next week to keep it going."
         }
     }
-    var page: ProgressHub.Page { self == .trend ? .lifts : .dashboard }
+    var page: ProgressHub.Page { .dashboard }   // the trend card, bests and streak are all on Overview
 }
 
 @MainActor

@@ -52,7 +52,7 @@ struct SetChip: View {
         .overlay(alignment: .topTrailing) {
             Image(systemName: "pencil").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.okGreen).padding(5)
         }
-        .accessibilityLabel((entry.isWarmup ? "Warm-up, " : "") + LiftStore.text(entry))
+        .accessibilityLabel(LiftStore.text(entry))
         .accessibilityHint("Tap to change or delete")
     }
 }

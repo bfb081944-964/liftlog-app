@@ -58,6 +58,8 @@ struct HistoryView: View {
 struct WorkoutDetailView: View {
     @Environment(LiftStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// The press-and-hold Delete asks first: there's no Undo on this page.
+    @State private var deletingSet: SetEntry?
     let workout: Workout
     @State private var editing: SetEntry?
     @State private var newSet: SetEntry?
@@ -80,7 +82,8 @@ struct WorkoutDetailView: View {
             Section {
                 Text(workout.start.formatted(date: .complete, time: .shortened) + (workout.end != nil ? " · " + workout.minutesText : ""))
                     .font(.subheadline).foregroundStyle(.secondary)
-                if store.canResume(workout) {
+                // Not while another workout is under way: that would merge a separate session into this one.
+                if store.canResume(workout), (store.active?.entries ?? []).isEmpty {
                     Button { if store.resume(workout) { dismiss() } } label: {
                         Label("Continue this workout", systemImage: "arrow.uturn.backward")
                     }
@@ -95,7 +98,7 @@ struct WorkoutDetailView: View {
                             Button { editing = e } label: { SetChip(entry: e) }.buttonStyle(.plain)
                                 .contextMenu {
                                     Button("Change set", systemImage: "pencil") { editing = e }
-                                    Button("Delete set", systemImage: "trash", role: .destructive) { _ = store.deleteSet(e); store.clearUndo() }
+                                    Button("Delete set", systemImage: "trash", role: .destructive) { deletingSet = e }
                                 }
                         }
                     }
@@ -119,6 +122,13 @@ struct WorkoutDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { EditSetSheet(entry: $0) }
         .sheet(item: $newSet) { EditSetSheet(entry: $0, isNew: true) }
+        .confirmationDialog("Delete this set?", isPresented: Binding(get: { deletingSet != nil }, set: { if !$0 { deletingSet = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete set", role: .destructive) {
+                if let e = deletingSet { _ = store.deleteSet(e); store.clearUndo() }
+                deletingSet = nil
+            }
+        }
         .confirmationDialog("Delete \(deletingExercise ?? "") and all its sets from this workout?",
                             isPresented: Binding(get: { deletingExercise != nil }, set: { if !$0 { deletingExercise = nil } }),
                             titleVisibility: .visible) {
@@ -201,7 +211,7 @@ struct SummaryView: View {
                     HStack {
                         stat("Time", workout.isQuickLog ? "–" : workout.minutesText)
                         stat("Exercises", "\(names.count)")
-                        stat("Work sets", "\(Progress.expand(es.filter { !$0.isWarmup }).count)")
+                        stat("Work sets", "\(Progress.expand(es.filter { !$0.isWarmup && !$0.isCardio }).count)")
                     }
                 }
                 if comparable > 0 || workout.isLight {

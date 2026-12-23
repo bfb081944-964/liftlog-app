@@ -124,7 +124,7 @@ struct WorkoutView: View {
                             Button("Delete \(ex)", systemImage: "trash", role: .destructive) { deletingExercise = ex }
                         } label: {
                             Image(systemName: "ellipsis.circle").font(.body).foregroundStyle(.secondary)
-                                .frame(width: 32, height: 28).contentShape(Rectangle())
+                                .frame(width: 44, height: 44).contentShape(Rectangle())
                         }
                         .accessibilityLabel("More for \(ex)")
                     }
@@ -322,6 +322,7 @@ struct SmartVoiceCard: View {
                 Spacer(minLength: 0)
                 Button { withAnimation { if previewing { hiddenPreview = true } else { hiddenReal = true } } } label: {
                     Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Hide")
             }

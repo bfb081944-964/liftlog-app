@@ -104,9 +104,15 @@ struct LiftDetailView: View {
         let reg = ss.filter { !$0.isLight }
         let cardio = ss.last.map { Progress.isCardio($0.entries) } ?? false
         let baseUnit = ss.last.map { Progress.unit($0.entries) }
-        let metric: ([SetEntry]) -> Double = { es in Self.metric(es, cardio: cardio, unit: baseUnit) }
+        // Cardio: compare distance in one unit when any session has a distance, otherwise minutes; never mix the two.
+        let distUnit = ss.last(where: { Progress.cardio($0.entries).dist > 0 }).map { Progress.cardio($0.entries).unit }
+        let metric: ([SetEntry]) -> Double = { es in
+            guard cardio else { return Self.metric(es, cardio: false, unit: baseUnit) }
+            let c = Progress.cardio(es, in: distUnit)
+            return distUnit != nil ? c.dist : c.min
+        }
         let best = ss.map { metric($0.entries) }.max() ?? 0
-        let bestUnit = cardio ? (ss.last.map { Progress.cardio($0.entries).dist > 0 ? Progress.cardio($0.entries).unit : "min" } ?? "") : (ss.last.map { Progress.unit($0.entries).rawValue } ?? "")
+        let bestUnit = cardio ? (distUnit ?? "min") : (ss.last.map { Progress.unit($0.entries).rawValue } ?? "")
         let chartTitle = cardio ? (bestUnit == "min" ? "Minutes" : "Distance") : "Top work set"
         let t = store.target(exercise, skip: store.active)
         List {
