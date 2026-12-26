@@ -15,7 +15,7 @@ final class ModernDictation {
 
     private static func locale() async -> Locale? {
         let supported = await DictationTranscriber.supportedLocales
-        let want = Locale.current
+        let want = Locale.current.language.languageCode?.identifier == "en" ? Locale.current : Locale(identifier: "en-US")
         return supported.first { $0.identifier(.bcp47) == want.identifier(.bcp47) }
             ?? supported.first { $0.language.languageCode == want.language.languageCode && $0.region == want.region }
             ?? supported.first { $0.language.languageCode == want.language.languageCode }

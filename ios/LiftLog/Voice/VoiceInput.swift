@@ -18,7 +18,8 @@ final class VoiceInput {
     /// Pause after the last word before sending. Same as the web version: people breathe between "warm-up" and the numbers.
     static let pause: Double = 3.0
 
-    private let recognizer = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+    /// Exercise names are English, so recognition is English even when the phone is set to another language.
+    private let recognizer = SFSpeechRecognizer(locale: Locale.current.language.languageCode?.identifier == "en" ? Locale.current : Locale(identifier: "en-US")) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
     /// A fresh audio engine for every listen: one reused all workout goes stale after the audio route changes
     /// (music, spoken replies, headphones), and recognition gets worse and worse.
     private var engine = AVAudioEngine()
