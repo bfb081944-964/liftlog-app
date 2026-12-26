@@ -13,15 +13,8 @@ extension LiftStore {
         var done: Bool { sets > 0 }
     }
 
-    /// Monday 00:00 of this week.
-    static func weekStart(_ now: Date = .now) -> Date {
-        var cal = Calendar.current
-        cal.firstWeekday = 2
-        return cal.dateInterval(of: .weekOfYear, for: now)?.start ?? now
-    }
-
     /// Work sets (warm-ups don't count) per group since `from`.
-    func coverage(since from: Date = LiftStore.weekStart()) -> [GroupCoverage] {
+    func coverage(since from: Date = LiftStore.weekStart(.now)) -> [GroupCoverage] {
         let es = allEntries().filter { !$0.isWarmup && ($0.workout?.start ?? .distantPast) >= from }
         return Self.coverageGroups.map { g in
             let mine = es.filter { $0.isCardio ? g == .cardio : group($0.exercise) == g }
@@ -76,7 +69,7 @@ extension LiftStore {
             return coverageAnswer(since: Calendar.current.date(byAdding: .day, value: -7, to: .now) ?? .now, label: "in the last 7 days")
         }
         if RX.test("last week", low) {
-            let thisMon = Self.weekStart()
+            let thisMon = Self.weekStart(.now)
             let lastMon = Calendar.current.date(byAdding: .day, value: -7, to: thisMon) ?? thisMon
             let c = coverage(since: lastMon).map { g -> GroupCoverage in
                 // Only last week's sets: drop anything from this week.
@@ -89,7 +82,7 @@ extension LiftStore {
             if done.isEmpty { return "Nothing was logged last week." }
             return "Last week you trained " + done.joined(separator: ", ") + "." + (missing.isEmpty ? " Every group." : " You missed " + missing.joined(separator: ", ") + ".")
         }
-        return coverageAnswer(since: Self.weekStart(), label: "this week")
+        return coverageAnswer(since: Self.weekStart(.now), label: "this week")
     }
 
     /// For the AI coach's get_muscle_coverage tool.
@@ -98,7 +91,7 @@ extension LiftStore {
         switch period {
         case "last_7_days": from = Calendar.current.date(byAdding: .day, value: -7, to: .now) ?? .now
         case "last_14_days": from = Calendar.current.date(byAdding: .day, value: -14, to: .now) ?? .now
-        default: from = Self.weekStart()
+        default: from = Self.weekStart(.now)
         }
         let c = coverage(since: from)
         return [
