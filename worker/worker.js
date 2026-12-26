@@ -358,6 +358,23 @@ const TOOLS = [
   }
  },
  {
+  "name": "get_muscle_coverage",
+  "description": "Which muscle groups (chest, back, shoulders, arms, legs, core, cardio) were trained in a period, when, and suggested exercises for the ones not trained. Use for questions like 'what haven't I worked this week' or 'what should I train today'.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "period": {
+     "type": "string",
+     "enum": [
+      "this_week",
+      "last_7_days",
+      "last_14_days"
+     ]
+    }
+   }
+  }
+ },
+ {
   "name": "set_light_day",
   "description": "Mark the current workout as a light (deload) day or back to normal. Light days are kept but ignored for targets.",
   "input_schema": {
