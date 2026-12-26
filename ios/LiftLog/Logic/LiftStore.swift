@@ -519,6 +519,8 @@ final class LiftStore {
             return lastFor(input["exercise"] as? String ?? "", count: int(input["sessions"]) ?? 1)
         case "get_workout":
             return workoutFor(input["which"] as? String ?? "last", group: (input["group"] as? String).flatMap(MuscleGroup.init(rawValue:)))
+        case "get_muscle_coverage":
+            return coverageTool(input["period"] as? String)
         case "set_light_day":
             setLight(input["light"] as? Bool ?? true); return ["light": active?.isLight ?? false]
         case "start_or_finish":
