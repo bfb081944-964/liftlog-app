@@ -24,7 +24,8 @@ extension LiftStore {
         // Every piece must be a known exercise with a clear amount: reps, or minutes / distance for cardio.
         guard !items.isEmpty, items.allSatisfy({ $0.exercise != nil && ($0.reps != nil || $0.minutes != nil || $0.distance != nil) }) else { return nil }
         // "lateral raises 8 x 12" with no weight said, on a lift you do with weight: 8 lb or 8 sets? Let the AI decide.
-        for it in items where it.weight == nil && it.sets != nil && it.minutes == nil && it.distance == nil {
+        // Same for reps alone ("bench press 9 reps"): bodyweight, or the weight they forgot to say? Ask the AI.
+        for it in items where it.weight == nil && it.minutes == nil && it.distance == nil {
             if let ex = it.exercise, sessions(ex).contains(where: { s in s.entries.contains { ($0.weight ?? 0) > 0 } }) { return nil }
         }
         // Every number said must have been used, so nothing is silently dropped.
@@ -37,10 +38,10 @@ extension LiftStore {
 
     /// True when every number said ended up in a logged item, so nothing was silently dropped or misread.
     nonisolated static func usesEveryNumber(_ text: String, _ items: [LoggedItem]) -> Bool {
-        let t = OfflineParser.digits(" " + text.lowercased().replacingOccurrences(of: "-", with: " ") + " ")
+        let t = OfflineParser.digits(" " + OfflineParser.normalize(text).lowercased().replacingOccurrences(of: "-", with: " ") + " ")
         let said = RX.all("\\d+(?:\\.\\d+)?", t).count
         let used = items.reduce(0) { n, it in
-            n + [it.sets != nil, it.reps != nil, it.weight != nil, it.setNumber != nil, it.minutes != nil, it.distance != nil].filter { $0 }.count
+            n + [it.sets != nil && !it.guessedSets, it.reps != nil, it.weight != nil, it.setNumber != nil, it.minutes != nil, it.distance != nil].filter { $0 }.count
         }
         return said <= used
     }

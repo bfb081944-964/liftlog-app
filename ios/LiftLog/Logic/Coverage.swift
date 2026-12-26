@@ -13,12 +13,18 @@ extension LiftStore {
         var done: Bool { sets > 0 }
     }
 
+    /// Which group a set counts for: timed work on a strength exercise (a plank) keeps its group; other timed work is cardio.
+    func bucket(_ e: SetEntry) -> MuscleGroup {
+        let g = group(e.exercise)
+        return e.isCardio && (g == .other || g == .cardio) ? .cardio : (g == .other && e.isCardio ? .cardio : g)
+    }
+
     /// Work sets (warm-ups don't count) per group since `from`.
     func coverage(since start: Date? = nil) -> [GroupCoverage] {
         let from = start ?? Self.weekStart(.now)
         let es = allEntries().filter { !$0.isWarmup && ($0.workout?.start ?? .distantPast) >= from }
         return Self.coverageGroups.map { g in
-            let mine = es.filter { $0.isCardio ? g == .cardio : group($0.exercise) == g }
+            let mine = es.filter { bucket($0) == g }
             var names: [String] = []
             for e in mine.sorted(by: { ($0.workout?.start ?? .distantPast) < ($1.workout?.start ?? .distantPast) }) where !names.contains(e.exercise) {
                 names.append(e.exercise)
@@ -40,7 +46,7 @@ extension LiftStore {
         return Array(out.prefix(limit))
     }
 
-    private func weekday(_ d: Date) -> String { d.formatted(.dateTime.weekday(.abbreviated)) }
+    private func weekday(_ d: Date) -> String { d.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "en_US"))) }
 
     /// Spoken/written answer: what's been trained and what's missing.
     func coverageAnswer(since from: Date, label: String) -> String {
@@ -73,6 +79,9 @@ extension LiftStore {
         let plain = RX.test("(haven'?t|have not|didn'?t|did not)( i)? (trained|worked|hit|done|exercised)", low)
             && RX.test("(this week|last week|past week|lately|yet|7 days|seven days)", low)
         guard (asksGroups && asksMissing) || plain || whatToTrain else { return nil }
+        if whatToTrain && !asksGroups {
+            return coverageAnswer(since: Calendar.current.date(byAdding: .day, value: -7, to: .now) ?? .now, label: "in the last 7 days")
+        }
         if RX.test("(last|past) (7|seven) days|past week", low) {
             return coverageAnswer(since: Calendar.current.date(byAdding: .day, value: -7, to: .now) ?? .now, label: "in the last 7 days")
         }
@@ -82,7 +91,7 @@ extension LiftStore {
             let c = coverage(since: lastMon).map { g -> GroupCoverage in
                 // Only last week's sets: drop anything from this week.
                 let es = allEntries().filter { !$0.isWarmup && ($0.workout?.start ?? .distantPast) >= lastMon && ($0.workout?.start ?? .distantPast) < thisMon }
-                let mine = es.filter { $0.isCardio ? g.group == .cardio : group($0.exercise) == g.group }
+                let mine = es.filter { bucket($0) == g.group }
                 return GroupCoverage(group: g.group, sets: mine.reduce(0) { $0 + $1.setCount }, last: mine.compactMap { $0.workout?.start }.max(), exercises: [])
             }
             let done = c.filter(\.done).map { $0.group.title.lowercased() }

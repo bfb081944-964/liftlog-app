@@ -67,13 +67,15 @@ enum Exercises {
         return m
     }()
 
+    /// Whole-word starts only ("machine" isn't "chin", "lateral" isn't "lat"). Legs and core are checked
+    /// before shoulders so "calf raise" and "leg raise" don't count as shoulders.
     static let keywordGroups: [(String, MuscleGroup)] = [
-        ("bench|chest|fly|pec|push ?up|dip|crossover", .chest),
-        ("row|pull|chin|lat|dead|shrug|back", .back),
-        ("shoulder|overhead|raise|delt|press", .shoulders),
-        ("curl|tricep|bicep|skull|arm|pushdown|kickback", .arms),
-        ("squat|leg|lunge|calf|hip|glute|hamstring|quad", .legs),
-        ("\\babs?\\b|core|plank|crunch|sit ?up", .core),
+        ("\\b(bench|chest|fly|flye|flies|pec|push ?ups?|dips?\\b|crossover)", .chest),
+        ("\\b(squat|leg|lunge|calf|calves|hip|glute|hamstring|quad|adduct|abduct|step ?up)", .legs),
+        ("\\b(abs?\\b|core|plank|crunch|sit ?up|leg raise|hanging|russian twist|ab wheel|hollow)", .core),
+        ("\\b(row|pull|chin ?up|chins\\b|lats?\\b|dead|shrug|back)", .back),
+        ("\\b(shoulder|overhead|raise|delt|military|lateral|press)", .shoulders),
+        ("\\b(curl|tricep|bicep|skull|arms?\\b|pushdown|kickback)", .arms),
     ]
     static let lowerBody = "squat|deadlift|leg press|lunge|hip thrust|calf"
 
@@ -148,8 +150,9 @@ enum Exercises {
 
     static func defaultGroup(for name: String) -> MuscleGroup {
         let lowName = name.lowercased()
-        if cardioLibrary.contains(canonical(name)) || (RX.test(cardioWords, lowName) && !RX.test("cable|seated|barbell|dumbbell", lowName)) { return .cardio }
+        // The library knows best ("Walking lunges" is legs, not a walk), then cardio words, then keywords.
         if let g = libraryGroup[canonical(name)] { return g }
+        if cardioLibrary.contains(canonical(name)) || (RX.test(cardioWords, lowName) && !RX.test("cable|seated|barbell|dumbbell|lunge|weighted|farmer", lowName)) { return .cardio }
         let low = name.lowercased()
         return keywordGroups.first { RX.test($0.0, low) }?.1 ?? .other
     }

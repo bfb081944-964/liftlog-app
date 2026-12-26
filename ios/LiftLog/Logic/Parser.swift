@@ -14,6 +14,8 @@ struct LoggedItem: Equatable {
     var minutes: Double? = nil
     var distance: Double? = nil
     var distanceUnit: String? = nil
+    /// Sets came from a leftover small number nobody labelled ("bench 35 2 for 5"), so it's a guess.
+    var guessedSets = false
 
     var hasData: Bool { sets != nil || reps != nil || weight != nil || setNumber != nil || minutes != nil || distance != nil }
 }
@@ -71,8 +73,22 @@ enum OfflineParser {
         }
         return out.joined(separator: " ")
     }
+    /// Fixes how speech-to-text writes gym numbers, before anything else reads them:
+    /// "1:35" → 135 (dictation writes "one thirty five" as a time), "1 35 for 8" → 135 for 8,
+    /// "2,000 meters" → 2000, "62,5 kg" → 62.5 kg, "50s" / "30's" → 50 / 30, "fly's" → flys, curly ’ → '.
+    static func normalize(_ raw: String) -> String {
+        var t = raw.replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: "\u{2018}", with: "'")
+        t = RX.replace("\\b([1-9]):([0-5]\\d)\\b(?!\\s*(?:min|hour|hr|h\\b|sec))", in: t, with: "$1$2")
+        t = RX.replace("(\\d),(\\d{3})\\b", in: t, with: "$1$2")
+        t = RX.replace("(\\d),(\\d)(?=\\s*(?:kg|kilo|lb|pound))", in: t, with: "$1.$2")
+        t = RX.replace("([a-zA-Z])'s\\b", in: t, with: "$1s")
+        t = RX.replace("\\b(\\d+)'?s\\b", in: t, with: "$1")
+        t = RX.replace("\\b([1-4]) ([2-9]\\d)\\b(?=\\s*(?:for|x|by|lbs?|pounds?|kgs?|kilos?)\\b)", in: t, with: "$1$2")
+        return t
+    }
+
     static let ordinals: [String: Int] = ["first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6]
-    static let filler = "\\b(i|i've|ive|just|did|do|done|doing|my|a|an|the|of|at|with|for|on|um|uh|okay|ok|so|now|today|sets?|reps?|pounds?|lbs?|kgs?|x|each|number|bodyweight|body weight|went|made|got|then|after|that|those|in|minutes?|mins?|km|miles?)\\b"
+    static let filler = "\\b(i|i've|ive|just|did|do|done|doing|my|a|an|the|of|at|with|for|on|um|uh|okay|ok|so|now|today|sets?|reps?|pounds?|lbs?|kgs?|x|each|number|bodyweight|body weight|went|made|got|then|after|that|those|in|minutes?|mins?|km|miles?|another|again|more|same|meters?|metres?)\\b"
 
     static func chunk(_ raw: String, defaultUnit: WeightUnit, resolve: (String) -> String?) -> LoggedItem? {
         var t = " " + raw.lowercased().replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: "#", with: " ") + " "
@@ -80,6 +96,10 @@ enum OfflineParser {
         t = digits(t)
         var it = LoggedItem()
         func cut(_ s: String) { if let r = t.range(of: s) { t.replaceSubrange(r, with: " ") } }
+        // "2 plates" = two 45s a side on a 45 bar (225 lb), or 20s on a 20 kg bar.
+        if let m = RX.match("\\b(\\d)\\s*plates?\\b", t), let n = Double(m[1]) {
+            it.weight = defaultUnit == .kg ? 20 + 40 * n : 45 + 90 * n; it.unit = defaultUnit; cut(m[0])
+        }
         // Cardio: hours / minutes / seconds and km / miles.
         var mins: Double? = nil
         if let m = RX.match("(\\d+(?:\\.\\d+)?)\\s*(?:hours?|hrs?)\\b", t) { mins = (Double(m[1]) ?? 0) * 60; cut(m[0]) }
@@ -87,6 +107,10 @@ enum OfflineParser {
         if let m = RX.match("(\\d+)\\s*(?:seconds?|secs?)\\b", t) { mins = (mins ?? 0) + ((Double(m[1]) ?? 0) / 6).rounded() / 10; cut(m[0]) }
         if let m = RX.match("(\\d+(?:\\.\\d+)?)\\s*(?:km|kms|kilometers?|kilometres?|k)\\b", t) { it.distance = Double(m[1]); it.distanceUnit = "km"; cut(m[0]) }
         if let m = RX.match("(\\d+(?:\\.\\d+)?)\\s*(?:miles?|mi)\\b", t) { it.distance = Double(m[1]); it.distanceUnit = "mi"; cut(m[0]) }
+        // "rowing 2000 meters" → 2 km.
+        if it.distance == nil, let m = RX.match("(\\d+(?:\\.\\d+)?)\\s*(?:m|meters?|metres?)\\b", t), let v = Double(m[1]) {
+            it.distance = (v / 1000 * 100).rounded() / 100; it.distanceUnit = "km"; cut(m[0])
+        }
         if let mins { it.minutes = (mins * 10).rounded() / 10 }
         if it.minutes != nil || it.distance != nil {
             var name = RX.replace(filler, in: t, with: " ")
@@ -121,7 +145,7 @@ enum OfflineParser {
         for n in RX.all("\\d+(?:\\.\\d+)?", t) {
             let v = Double(n) ?? 0
             if it.weight == nil, v >= 20 { it.weight = v }
-            else if it.sets == nil, it.setNumber == nil, v <= 10 { it.sets = Int(v) }
+            else if it.sets == nil, it.setNumber == nil, v <= 10 { it.sets = Int(v); it.guessedSets = true }
             else if it.reps == nil { it.reps = Int(v) }
             cut(n)
         }
@@ -138,7 +162,7 @@ enum OfflineParser {
     static func parse(_ text: String, defaultUnit: WeightUnit, resolve: (String) -> String?) -> [LoggedItem] {
         let pattern = "\\.(?=\\s|$)|[,;\\n]|\\band then\\b|\\bthen\\b|\\balso\\b|\\band\\b|\\bnext\\b"
         // Rest between sets isn't an exercise: "rest 2 minutes", "rested 90 seconds", "took a break".
-        let cleaned = RX.replace("(?i)\\b(rest(ed|ing)?|break|breather)\\b[^,.;\\n]*", in: text, with: " ")
+        let cleaned = RX.replace("(?i)\\b(rest(ed|ing)?|break|breather)\\b[^,.;\\n]*", in: normalize(text), with: " ")
         let chunks = RX.replace(pattern, in: cleaned, with: "|").split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         var out: [LoggedItem] = []
         var pending: LoggedItem?
@@ -162,6 +186,8 @@ enum OfflineParser {
                 var n = pending ?? LoggedItem(); merge(&n, p); pending = n
             }
         }
+        // Numbers with no exercise ("135 for 7"): returned without a name so the caller can use the current exercise.
+        if out.isEmpty, let p = pending, p.hasData { out.append(p) }
         if out.contains(where: { $0.isWarmup == true }) {
             for i in out.indices where out[i].isWarmup == nil { out[i].isWarmup = false }
         }
@@ -173,6 +199,7 @@ enum OfflineParser {
         a.isWarmup = b.isWarmup ?? a.isWarmup
         a.setNumber = b.setNumber ?? a.setNumber
         a.sets = b.sets ?? a.sets
+        if b.sets != nil { a.guessedSets = b.guessedSets }
         a.reps = b.reps ?? a.reps
         a.weight = b.weight ?? a.weight
         a.unit = b.unit ?? a.unit

@@ -216,8 +216,8 @@ final class LiftStore {
 
     /// "resume my workout", "I'm not done", "keep going": re-opens the last workout. nil if it wasn't asked for.
     func voiceResume(_ text: String) -> String? {
-        let low = text.lowercased()
-        guard RX.test("^\\s*(resume|reopen|re-open|continue|keep going|un-?finish|i'?m not (done|finished)|not (done|finished))( (my|the|this|last))?( workout)?\\s*[.!]?\\s*$", low) else { return nil }
+        let low = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+        guard RX.test("^\\s*((wait|oops|oh|no|hold on)[, ]+)?(resume|reopen|re-open|continue|keep going|un-?finish|i'?m not (done|finished)( yet)?|i am not (done|finished)( yet)?|not (done|finished)( yet)?)( (my|the|this|last))?( workout)?( yet)?\\s*[.!]?\\s*$", low) else { return nil }
         if active != nil { return "Your workout is still going. Say your next set." }
         guard let w = finishedWorkouts.last, resume(w) else {
             return "That workout ended over 3 hours ago, so it can't be re-opened. You can still fix its sets in History."
@@ -368,6 +368,13 @@ final class LiftStore {
     }
 
     func deleteWorkout(_ w: Workout) { context.delete(w); lastOps = []; save() }
+
+    /// "This is a legs exercise": fixes the muscle group for History titles and the muscle card.
+    func setGroup(_ g: MuscleGroup, for ex: String) {
+        let i = info(ex) ?? { let n = ExerciseInfo(name: ex, group: g); context.insert(n); return n }()
+        i.groupRaw = g.rawValue
+        save()
+    }
 
     func setStyle(_ s: ProgressionStyle?, for ex: String?) {
         if let ex {
@@ -638,6 +645,6 @@ final class LiftStore {
             } else if let r = resolve(p), r.known { out.append("No \(r.name) logged yet.") }
         }
         if !out.isEmpty { return out.joined(separator: " ") }
-        return "I can't reach the internet right now, so keep it simple: “bench 3 sets of 10 at 100” or “last time bench”."
+        return "I can log sets like “bench 3 sets of 10 at 100” and answer “last time bench” here. For other questions, turn on smart voice in Settings."
     }
 }
