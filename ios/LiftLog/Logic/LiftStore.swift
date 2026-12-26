@@ -594,7 +594,7 @@ final class LiftStore {
         if RX.test("^\\s*start( (a |my )?workout)?\\s*$", low) { startWorkout(); return "Workout started. Tell me your first set." }
         // "another one", "one more", "same again": repeat the last set.
         if RX.test("^\\s*(another( one| set)?|one more( set)?|same (again|as before|set)|again|repeat( that)?|do it again)\\s*[.!]?\\s*$", low) {
-            guard let id = latestID(), let e = entry(id) else { return "Say the exercise and the set first, like “bench press, 10 reps at 135”." }
+            guard let e = lastSetNow else { return "Which exercise? Say it with the set, like “bench press, 10 reps at 135”." }
             var it = LoggedItem(exercise: e.exercise, isWarmup: e.isWarmup, sets: 1, reps: e.reps, weight: e.weight, unit: e.unit)
             it.exactName = true; it.minutes = e.minutes; it.distance = e.distance; it.distanceUnit = e.distanceUnit
             _ = add([it], raw: text)
@@ -612,6 +612,11 @@ final class LiftStore {
             return "I didn't catch the exercise. Say it like “bench press, 10 reps at 135”."
         }
         if !asking, !items.isEmpty, RX.test("\\d", OfflineParser.digits(low)) {
+            // A weight with no reps ("set 2 55") would save as "55 lb × ?": ask for the reps instead.
+            if let it = items.first(where: { $0.weight != nil && $0.reps == nil && $0.minutes == nil && $0.distance == nil }), let w = it.weight {
+                let ws = w == w.rounded() ? String(Int(w)) : String(w)
+                return "\(it.exercise ?? "That"): \(ws) for how many reps? Say it like “\(ws) for 8”."
+            }
             // Never save a guess: if any number said wasn't understood, ask again instead.
             guard Self.usesEveryNumber(text, items) else {
                 return "I didn't catch all the numbers. Say it like “bench press, 8 reps at 135”."

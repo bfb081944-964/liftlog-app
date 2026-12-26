@@ -78,18 +78,26 @@ enum OfflineParser {
     /// "2,000 meters" → 2000, "62,5 kg" → 62.5 kg, "50s" / "30's" → 50 / 30, "fly's" → flys, curly ’ → '.
     static func normalize(_ raw: String) -> String {
         var t = raw.replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: "\u{2018}", with: "'")
-        t = RX.replace("\\b([1-9]):([0-5]\\d)\\b(?!\\s*(?:min|hour|hr|h\\b|sec))", in: t, with: "$1$2")
+        // "1:35 for 8" is 135. A bare "1:30" is left alone: it may be a time (plank, treadmill).
+        t = RX.replace("\\b([1-9]):([0-5]\\d)\\b(?=\\s*(?:for|x|by|lbs?|pounds?|kgs?|kilos?)\\b)", in: t, with: "$1$2")
+        // Any other clock time is a duration in minutes: "plank 1:30" = 1.5 min, "run 5k 25:30", "bike 1:15:00" = 75 min.
+        while let m = RX.match("\\b(\\d{1,2}):([0-5]\\d)(?::([0-5]\\d))?\\b(?!\\s*(?:hours?|hrs?)\\b)(?:\\s*(?:minutes?|mins?)\\b)?", t), let r = t.range(of: m[0]) {
+            let a = Double(m[1]) ?? 0, b = Double(m[2]) ?? 0, c = Double(m[3]) ?? 0
+            let mins = m[3].isEmpty ? a + b / 60 : a * 60 + b + c / 60
+            let txt = mins == mins.rounded() ? String(Int(mins)) : String(format: "%.2f", mins).replacingOccurrences(of: "0$", with: "", options: .regularExpression)
+            t.replaceSubrange(r, with: txt + " minutes")
+        }
         t = RX.replace("(\\d),(\\d{3})\\b", in: t, with: "$1$2")
-        t = RX.replace("(\\d),(\\d)(?=\\s*(?:kg|kilo|lb|pound))", in: t, with: "$1.$2")
+        t = RX.replace("(\\d),(\\d)(?=\\s*(?:kg|kilo|lb|pound|for|x|by)\\b|\\s*$)", in: t, with: "$1.$2")
+        // "1 35 for 8" is 135, but not "set 1 45" (set number 1) and not "2 30s" (two 30 lb dumbbells): done before "30s" loses its s.
+        t = RX.replace("(?<!set )(?<!sets )(?<!number )(?<!round )\\b([1-4]) ([2-9]\\d)\\b(?=\\s*(?:for|x|by|lbs?|pounds?|kgs?|kilos?)\\b)", in: t, with: "$1$2")
         t = RX.replace("([a-zA-Z])'s\\b", in: t, with: "$1s")
         t = RX.replace("\\b(\\d+)'?s\\b", in: t, with: "$1")
-        // Not after "set": "set 1 45 pounds" is set number 1 at 45.
-        t = RX.replace("(?<!set )(?<!sets )(?<!number )(?<!round )\\b([1-4]) ([2-9]\\d)\\b(?=\\s*(?:for|x|by|lbs?|pounds?|kgs?|kilos?)\\b)", in: t, with: "$1$2")
         return t
     }
 
     static let ordinals: [String: Int] = ["first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6]
-    static let filler = "\\b(i|i've|ive|just|did|do|done|doing|my|a|an|the|of|at|with|for|on|um|uh|okay|ok|so|now|today|sets?|reps?|pounds?|lbs?|kgs?|x|each|number|bodyweight|body weight|went|made|got|then|after|that|those|in|minutes?|mins?|km|miles?|another|again|more|same|meters?|metres?)\\b"
+    static let filler = "\\b(i|i've|ive|just|did|do|done|doing|my|a|an|the|of|at|with|for|on|um|uh|okay|ok|so|now|today|sets?|reps?|pounds?|lbs?|kgs?|x|each|number|bodyweight|body weight|went|made|got|then|after|that|those|in|minutes?|mins?|km|miles?|another|again|more|same|meters?|metres?|dumbbells)\\b"
 
     static func chunk(_ raw: String, defaultUnit: WeightUnit, resolve: (String) -> String?) -> LoggedItem? {
         var t = " " + raw.lowercased().replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: "#", with: " ") + " "
@@ -97,6 +105,10 @@ enum OfflineParser {
         t = digits(t)
         var it = LoggedItem()
         func cut(_ s: String) { if let r = t.range(of: s) { t.replaceSubrange(r, with: " ") } }
+        // "bar only", "empty bar", "just the bar": the 45 lb (20 kg) bar.
+        if let m = RX.match("\\b(bar only|empty bar|just the bar|only the bar)\\b", t) {
+            it.weight = defaultUnit == .kg ? 20 : 45; it.unit = defaultUnit; cut(m[0])
+        }
         // "2 plates" = two 45s a side on a 45 bar (225 lb), or 20s on a 20 kg bar.
         if let m = RX.match("\\b(\\d)\\s*plates?\\b", t), let n = Double(m[1]) {
             it.weight = defaultUnit == .kg ? 20 + 40 * n : 45 + 90 * n; it.unit = defaultUnit; cut(m[0])
@@ -163,7 +175,7 @@ enum OfflineParser {
     static func parse(_ text: String, defaultUnit: WeightUnit, resolve: (String) -> String?) -> [LoggedItem] {
         let pattern = "\\.(?=\\s|$)|[,;\\n]|\\band then\\b|\\bthen\\b|\\balso\\b|\\band\\b|\\bnext\\b"
         // Rest between sets isn't an exercise: "rest 2 minutes", "rested 90 seconds", "took a break".
-        let cleaned = RX.replace("(?i)\\b(rest(ed|ing)?|break|breather)\\b[^,.;\\n]*", in: normalize(text), with: " ")
+        let cleaned = RX.replace("(?i)\\b(rest(ed|ing)?|break|breather)\\b(?:[^,.;\\n]|\\.(?=\\d))*?(?=\\bthen\\b|\\band\\b|[,;\\n]|\\.(?!\\d)|$)", in: normalize(text), with: " ")
         let chunks = RX.replace(pattern, in: cleaned, with: "|").split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         var out: [LoggedItem] = []
         var pending: LoggedItem?

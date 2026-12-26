@@ -16,7 +16,7 @@ extension LiftStore {
     /// Returns the reply if the sets were logged here, or nil to let the AI handle it.
     func fastLog(_ text: String) -> String? {
         let low = text.lowercased()
-        guard focus == nil, text.count <= 90, RX.test("\\d", low), !RX.test(Self.notPlain, low), !Self.isQuestion(text) else { return nil }
+        guard focus == nil, text.count <= 90, RX.test("\\d", OfflineParser.digits(" " + OfflineParser.normalize(low) + " ")), !RX.test(Self.notPlain, low), !Self.isQuestion(text) else { return nil }
         let items = OfflineParser.parse(text, defaultUnit: unit) { [weak self] raw in
             guard let r = self?.resolve(raw), r.known else { return nil }
             return r.name
