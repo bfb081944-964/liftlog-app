@@ -66,6 +66,14 @@ final class Assistant {
         reply = Reply(heard: r.heard, text: "Undone.", ops: [])
     }
 
+    /// "That's not what I said": undo what was logged and open the typing box with the words heard, to correct and send.
+    func fixReply() {
+        guard let r = reply else { return }
+        if !r.ops.isEmpty { store.undo(r.ops) }
+        reply = nil
+        draft = r.heard
+    }
+
     func show(_ text: String, ops: [LiftStore.Op] = [], heard: String = "") { reply = Reply(heard: heard, text: text, ops: ops) }
 
     func send(_ raw: String, speak force: Bool = false, quiet: Bool = false) async {
