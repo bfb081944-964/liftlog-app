@@ -35,6 +35,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         synth.stopSpeaking(at: .immediate)
         let u = AVSpeechUtterance(string: line)
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 1.05
+        // Replies are English: use an English voice even when the phone is set to another language.
+        if Locale.current.language.languageCode?.identifier != "en" { u.voice = AVSpeechSynthesisVoice(language: "en-US") }
         synth.speak(u)
     }
 
