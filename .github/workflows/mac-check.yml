@@ -1,0 +1,15 @@
+# Diagnostic: can this repository get a GitHub Mac at all? Runs one tiny job per Mac type.
+name: Mac check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15, macos-15-intel, macos-26, macos-26-intel, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - run: uname -a && (sw_vers || true) && (xcodebuild -version || true)
