@@ -100,6 +100,7 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(OfflineParser.normalize("Rowing 2,000 meters"), "Rowing 2000 meters")
         XCTAssertEqual(OfflineParser.normalize("hammer curls 30’s for 10"), "hammer curls 30 for 10")
         XCTAssertEqual(OfflineParser.normalize("Treadmill 1:30 minutes"), "Treadmill 1:30 minutes")
+        XCTAssertEqual(OfflineParser.normalize("bench set 1 45 pounds"), "bench set 1 45 pounds")
         let a = OfflineParser.parse("Bench 1:35 for 8", defaultUnit: .lb, resolve: resolve)
         XCTAssertEqual(a.first?.weight, 135); XCTAssertEqual(a.first?.reps, 8)
         let b = OfflineParser.parse("bench 2 plates for 5", defaultUnit: .lb, resolve: resolve)
