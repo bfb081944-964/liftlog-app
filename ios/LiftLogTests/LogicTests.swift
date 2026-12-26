@@ -94,6 +94,22 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(a.first?.weight, 135); XCTAssertEqual(a.first?.reps, 8)
     }
 
+    func testDictationNumbers() {
+        XCTAssertEqual(OfflineParser.normalize("Bench 1:35 for 8"), "Bench 135 for 8")
+        XCTAssertEqual(OfflineParser.normalize("bench 1 35 for 8"), "bench 135 for 8")
+        XCTAssertEqual(OfflineParser.normalize("Rowing 2,000 meters"), "Rowing 2000 meters")
+        XCTAssertEqual(OfflineParser.normalize("hammer curls 30’s for 10"), "hammer curls 30 for 10")
+        XCTAssertEqual(OfflineParser.normalize("Treadmill 1:30 minutes"), "Treadmill 1:30 minutes")
+        let a = OfflineParser.parse("Bench 1:35 for 8", defaultUnit: .lb, resolve: resolve)
+        XCTAssertEqual(a.first?.weight, 135); XCTAssertEqual(a.first?.reps, 8)
+        let b = OfflineParser.parse("bench 2 plates for 5", defaultUnit: .lb, resolve: resolve)
+        XCTAssertEqual(b.first?.weight, 225); XCTAssertEqual(b.first?.reps, 5)
+        let c = OfflineParser.parse("rowing 2000 meters", defaultUnit: .lb, resolve: resolve)
+        XCTAssertEqual(c.first?.distance, 2); XCTAssertEqual(c.first?.distanceUnit, "km")
+        let d = OfflineParser.parse("135 for 7", defaultUnit: .lb, resolve: resolve)
+        XCTAssertNil(d.first?.exercise); XCTAssertEqual(d.first?.weight, 135); XCTAssertEqual(d.first?.reps, 7)
+    }
+
     func testCardioAndShorthand() {
         let a = OfflineParser.parse("stationary bike 50 minutes 10 km", defaultUnit: .lb, resolve: resolve)
         XCTAssertEqual(a.count, 1); XCTAssertEqual(a[0].minutes, 50); XCTAssertEqual(a[0].distance, 10); XCTAssertNil(a[0].weight)
