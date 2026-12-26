@@ -51,6 +51,23 @@ final class VoiceInput {
     /// When the current listen began; route changes right after starting are our own setup settling.
     private var startedAt = Date.distantPast
 
+    /// Library exercise names, taking one from each group in turn (the library lists common ones first).
+    private static let libraryWords: [String] = {
+        var byGroup: [String: [String]] = [:]
+        var order: [String] = []
+        for e in Exercises.catalog.exercises where e.group != "other" {
+            if byGroup[e.group] == nil { order.append(e.group) }
+            byGroup[e.group, default: []].append(e.name)
+        }
+        var out: [String] = []
+        var i = 0
+        while out.count < 150, order.contains(where: { (byGroup[$0]?.count ?? 0) > i }) {
+            for g in order { if let list = byGroup[g], i < list.count { out.append(list[i]) } }
+            i += 1
+        }
+        return out
+    }()
+
     func toggle(onDone: @escaping (String) -> Void) async {
         if isListening || starting { stop(send: true) } else { await start(onDone: onDone) }
     }
@@ -84,7 +101,9 @@ final class VoiceInput {
                         "incline dumbbell press", "Romanian deadlift", "face pulls", "pull-ups", "chin-ups", "dumbbell row"]
             // Gym words first so they're never crowded out by a long list of the person's own exercises.
             var seen = Set<String>()
-            let words = Array((base + hints).filter { seen.insert($0.lowercased()).inserted }.prefix(100))
+            // Then the standard library, a few from each muscle group in turn, so a new user's first
+            // "Romanian deadlift" or "incline dumbbell press" is in the mic's vocabulary too.
+            let words = Array((base + hints + Self.libraryWords).filter { seen.insert($0.lowercased()).inserted }.prefix(100))
 
             // Prefer Apple's newer dictation engine (iOS 26+), the same family as keyboard dictation.
             // The choice is made once per app launch: if its model finishes downloading mid-workout,
