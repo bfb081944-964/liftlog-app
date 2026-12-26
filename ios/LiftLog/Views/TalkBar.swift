@@ -61,7 +61,7 @@ struct TalkBar: View {
                 Button {
                     if dictating { if typed.trimmingCharacters(in: .whitespaces).isEmpty { focused = true } else { sendTyped() } }
                     else if handsFree || voice.isListening {
-                        Task { voice.hints = store.knownNames; await voice.toggle { text in Task { await assistant.send(text) } } }
+                        Task { voice.hints = store.recentNames(45); await voice.toggle { text in Task { await assistant.send(text) } } }
                     } else { dictating = true; typing = true; focused = true }
                 } label: {
                     let sending = voice.isListening || (dictating && !typed.isEmpty)
@@ -188,7 +188,7 @@ struct ReplyCard: View {
             if !reply.thinking {
                 HStack(spacing: 18) {
                     if !reply.ops.isEmpty { Button("Undo") { assistant.undoReply() } }
-                    if !reply.heard.isEmpty, !reply.ops.isEmpty { Button("Fix words") { assistant.fixReply() } }
+                    if !reply.heard.isEmpty { Button("Fix words") { assistant.fixReply() } }
                     if !reply.upsell.isEmpty { Button("Unlock Pro") { pro.showPaywall = true } }
                     Button("Recent") { showRecent = true }
                     Spacer()

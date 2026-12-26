@@ -13,7 +13,7 @@ struct HistoryView: View {
         // Your whole history is always free: it's your notebook.
         let done = all
         List {
-            ForEach(weeks(done), id: \.label) { wk in
+            ForEach(weeks(done), id: \.monday) { wk in
                 Section("\(wk.label) · \(wk.days.count) day\(wk.days.count > 1 ? "s" : "")") {
                     // One row per day: a cardio session and a lifting session on the same day read as one day of training.
                     ForEach(wk.days, id: \.first?.id) { ws in
@@ -44,6 +44,7 @@ struct HistoryView: View {
 
     struct Week {
         var label: String
+        var monday: Date
         var items: [Workout]
         /// Workouts grouped by calendar day, newest day first (same order as items).
         var days: [[Workout]] {
@@ -80,7 +81,7 @@ struct HistoryView: View {
         for w in ws {
             let m = monday(w.start)
             let label = m == this ? "This week" : (cal.date(byAdding: .day, value: 7, to: m) == this ? "Last week" : "Week of " + m.formatted(.dateTime.month(.abbreviated).day()))
-            if out.last?.label == label { out[out.count - 1].items.append(w) } else { out.append(Week(label: label, items: [w])) }
+            if out.last?.label == label { out[out.count - 1].items.append(w) } else { out.append(Week(label: label, monday: m, items: [w])) }
         }
         return out
     }
