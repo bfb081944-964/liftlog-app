@@ -30,7 +30,8 @@ extension LiftStore {
 
     /// Exercises to suggest for a group: the person's own first, then standard ones from the library.
     func suggestions(for g: MuscleGroup, limit: Int = 8) -> [String] {
-        var out = knownNames.filter { n in g == .cardio ? allEntries().contains { $0.exercise == n && $0.isCardio } : group(n) == g }
+        let cardioNames = g == .cardio ? Set(allEntries().filter(\.isCardio).map(\.exercise)) : []
+        var out = knownNames.filter { n in g == .cardio ? cardioNames.contains(n) : group(n) == g }
         if g != .cardio {
             for e in Exercises.catalog.exercises where e.group == g.rawValue && !out.contains(e.name) { out.append(e.name) }
         } else {
@@ -60,12 +61,18 @@ extension LiftStore {
     /// "What muscle groups haven't I trained this week?" answered on the phone: instant, free, works offline.
     func voiceCoverage(_ text: String) -> String? {
         let low = text.lowercased()
-        let asksGroups = RX.test("(muscle|body ?part|group)", low)
-        let asksMissing = RX.test("(not|n'?t|missed|missing|skipp|left|still|haven|need|should|which|what)", low)
+        // A set is never a question: "muscle ups twenty reps", "bench 135 for 8, didn't hit 9 this week".
+        let numbered = OfflineParser.digits(low)
+        if RX.test("\\d+\\s*(reps?|sets?|lbs?|pounds?|kgs?|kilos?|x|for|by)\\b|\\b(at|for)\\s*\\d", numbered),
+           !RX.test("\\b(7|seven|14) days\\b", low) { return nil }
+        if RX.test("\\bmuscle[- ]?ups?\\b", low) { return nil }
+        let asksGroups = RX.test("\\b(muscles?( groups?)?|body ?parts?|groups?)\\b", low)
+        let asksMissing = RX.test("\\b(not|\\w+n'?t|missed|missing|skipped|skipping|left|still|need|should|which|what)\\b", low)
+        let whatToTrain = RX.test("\\bwhat should i (train|work|hit|do)\\b", low)
         // "What haven't I trained this week?" without the word "muscle". Needs a time word, so "I didn't hit 10 reps" still logs.
         let plain = RX.test("(haven'?t|have not|didn'?t|did not)( i)? (trained|worked|hit|done|exercised)", low)
             && RX.test("(this week|last week|past week|lately|yet|7 days|seven days)", low)
-        guard (asksGroups && asksMissing) || plain else { return nil }
+        guard (asksGroups && asksMissing) || plain || whatToTrain else { return nil }
         if RX.test("(last|past) (7|seven) days|past week", low) {
             return coverageAnswer(since: Calendar.current.date(byAdding: .day, value: -7, to: .now) ?? .now, label: "in the last 7 days")
         }
@@ -86,6 +93,16 @@ extension LiftStore {
         return coverageAnswer(since: Self.weekStart(.now), label: "this week")
     }
 
+    /// Exercise names, most recently used first (for the mic's vocabulary).
+    func recentNames(_ limit: Int) -> [String] {
+        var out: [String] = []
+        for e in allEntries().sorted(by: { ($0.workout?.start ?? .distantPast) > ($1.workout?.start ?? .distantPast) }) where !out.contains(e.exercise) {
+            out.append(e.exercise)
+            if out.count == limit { break }
+        }
+        return out
+    }
+
     /// For the AI coach's get_muscle_coverage tool.
     func coverageTool(_ period: String?) -> [String: Any] {
         let from: Date
@@ -98,7 +115,7 @@ extension LiftStore {
         return [
             "since": day(from),
             "trained": c.filter(\.done).map { g in
-                ["group": g.group.rawValue, "work_sets": g.sets, "last_day": g.last.map(day) ?? "", "exercises": g.exercises] as [String: Any]
+                ["group": g.group.rawValue, "work_sets": g.sets, "last_day": g.last.map { day($0) } ?? "", "exercises": g.exercises] as [String: Any]
             },
             "not_trained": c.filter { !$0.done }.map { g in
                 ["group": g.group.rawValue, "suggested_exercises": suggestions(for: g.group, limit: 4)] as [String: Any]

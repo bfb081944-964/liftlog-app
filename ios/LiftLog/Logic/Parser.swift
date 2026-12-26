@@ -45,7 +45,12 @@ enum OfflineParser {
             if a >= 20, a % 10 == 0, let b = val(k + 1), (1...9).contains(b) { return (a + b, 2) }
             return (a, 1)
         }
+        let sideWords: Set<String> = ["arm", "arms", "armed", "leg", "legs", "legged", "hand", "handed", "side", "sided"]
         while i < tokens.count {
+            // "one arm row", "one leg press": part of the exercise name, not a number.
+            if isWord(i, "one"), i + 1 < tokens.count, sideWords.contains(tokens[i + 1].lowercased().trimmingCharacters(in: .punctuationCharacters)) {
+                out.append(tokens[i]); i += 1; continue
+            }
             guard let a = val(i) else { out.append(tokens[i]); i += 1; continue }
             // "one hundred (and) five"
             if (1...9).contains(a), isWord(i + 1, "hundred") {
