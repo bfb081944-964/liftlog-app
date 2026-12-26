@@ -70,6 +70,8 @@ final class Assistant {
     func fixReply() {
         guard let r = reply else { return }
         if !r.ops.isEmpty { store.undo(r.ops) }
+        // Drop the misheard exchange so the coach doesn't act on it later.
+        if recent.last?.q == r.heard { recent.removeLast() }
         reply = nil
         draft = r.heard
     }
