@@ -163,7 +163,11 @@ struct ReplyCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if !reply.heard.isEmpty { Text("“\(reply.heard)”").font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+            // Exactly what the mic heard, so a mishearing is easy to spot (and fix with "Fix words" below).
+            if !reply.heard.isEmpty {
+                Text("Heard: “\(reply.heard)”").font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    .accessibilityLabel("Heard: \(reply.heard)")
+            }
             if reply.thinking { ProgressView().frame(maxWidth: .infinity, alignment: .leading) }
             else { Text(reply.text).font(.body).fixedSize(horizontal: false, vertical: true) }
             if !reply.win.isEmpty {
@@ -184,6 +188,7 @@ struct ReplyCard: View {
             if !reply.thinking {
                 HStack(spacing: 18) {
                     if !reply.ops.isEmpty { Button("Undo") { assistant.undoReply() } }
+                    if !reply.heard.isEmpty, !reply.ops.isEmpty { Button("Fix words") { assistant.fixReply() } }
                     if !reply.upsell.isEmpty { Button("Unlock Pro") { pro.showPaywall = true } }
                     Button("Recent") { showRecent = true }
                     Spacer()

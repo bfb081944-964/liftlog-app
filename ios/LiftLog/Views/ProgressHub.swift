@@ -119,6 +119,7 @@ struct OverviewView: View {
             } else {
                 VStack(alignment: .leading, spacing: 12) {
                     DashboardSection()
+                    WeekMusclesCard()
                     TrendCard()
                     ReportSection()
                 }
