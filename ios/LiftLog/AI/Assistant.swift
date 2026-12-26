@@ -96,7 +96,10 @@ final class Assistant {
         } else if let r = store.voiceCoverage(text) {
             // "Which muscle groups haven't I trained this week?": answered on the phone, works in simple mode too.
             answer = r
-        } else if let quick = store.fastLog(text) {
+        } else if let r = store.quickVoice(text) {
+            // "undo", "same again", "9 reps": instant on the phone in every mode.
+            answer = r
+        } else if let quick = store.fastLog(store.withCurrentExercise(text)) {
             // Plain, clear sets are logged on the phone: instant, offline, no AI cost.
             answer = quick
         } else if Self.consent.isEmpty, !quiet {
@@ -105,31 +108,32 @@ final class Assistant {
             pendingText = text; askConsent = true
             return
         } else if Self.consent != "yes" {
-            answer = store.offlineReply(text)
+            answer = store.offlineReply(store.withCurrentExercise(text))
             // They chose simple mode, and this needed more (a question, a fix, words it didn't follow): offer smart voice right here.
             offerSmart = !quiet && (coach || !store.turnHasChanges)
         } else if coach && !pro.coachAllowed(finishedWorkouts: finished) {
             // Free plan: questions get the simple on-phone answer (last time, targets); Pro answers anything.
-            answer = store.offlineReply(text)
+            answer = store.offlineReply(store.withCurrentExercise(text))
             upsell = "That's the simple answer. GymTalk Pro answers any question about your training and coaches your next workout."
         } else if !coach && !pro.logAllowed(finishedWorkouts: finished, activeWorkout: store.active?.id) {
-            answer = store.offlineReply(text)
+            answer = store.offlineReply(store.withCurrentExercise(text))
             upsell = "You've used today's free smart logging, so I used simple mode. Pro makes it unlimited."
         } else {
             do {
                 answer = try await converse(text, mode: coach ? "coach" : "log")
                 if !coach { pro.useAITurn(finishedWorkouts: finished, activeWorkout: store.active?.id) }
             } catch AIError.limit {
-                answer = store.turnHasChanges ? "Saved." : store.offlineReply(text) + " (Daily AI limit reached, so I used simple mode.)"
+                answer = store.turnHasChanges ? "Saved." : store.offlineReply(store.withCurrentExercise(text)) + " (Daily AI limit reached, so I used simple mode.)"
             } catch AIError.network {
-                answer = store.turnHasChanges ? "Saved." : store.offlineReply(text)
+                answer = store.turnHasChanges ? "Saved." : store.offlineReply(store.withCurrentExercise(text))
             } catch let e as URLError where ([.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost, .cannotConnectToHost, .dataNotAllowed] as [URLError.Code]).contains(e.code) {
-                answer = store.turnHasChanges ? "Saved." : store.offlineReply(text)
+                answer = store.turnHasChanges ? "Saved." : store.offlineReply(store.withCurrentExercise(text))
             } catch {
-                answer = store.turnHasChanges ? "Saved." : store.offlineReply(text) + " (Our server is busy, so I used simple mode.)"
+                answer = store.turnHasChanges ? "Saved." : store.offlineReply(store.withCurrentExercise(text)) + " (Our server is busy, so I used simple mode.)"
             }
         }
         let ops = store.endTurn()
+        store.focus = nil   // "Fix by voice" applies to one thing said, then normal logging resumes
         // Celebrate beating last time, worked out on the phone so it never depends on the model's wording.
         let added = ops.compactMap { op -> UUID? in if case .added(let id) = op { return id } else { return nil } }
         let won = store.wins(added)
@@ -225,7 +229,7 @@ final class Assistant {
         guard let base = Self.baseURL else { throw AIError.network }
         var req = URLRequest(url: base.appendingPathComponent(path))
         req.httpMethod = "POST"
-        req.timeoutInterval = 40
+        req.timeoutInterval = 12   // a weak gym signal shouldn't freeze the mic; simple mode takes over
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let auth { req.setValue("Bearer " + auth, forHTTPHeaderField: "Authorization"); req.setValue(installID, forHTTPHeaderField: "X-Install-Id") }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
