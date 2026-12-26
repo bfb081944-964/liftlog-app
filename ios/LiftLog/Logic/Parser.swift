@@ -83,7 +83,8 @@ enum OfflineParser {
         t = RX.replace("(\\d),(\\d)(?=\\s*(?:kg|kilo|lb|pound))", in: t, with: "$1.$2")
         t = RX.replace("([a-zA-Z])'s\\b", in: t, with: "$1s")
         t = RX.replace("\\b(\\d+)'?s\\b", in: t, with: "$1")
-        t = RX.replace("\\b([1-4]) ([2-9]\\d)\\b(?=\\s*(?:for|x|by|lbs?|pounds?|kgs?|kilos?)\\b)", in: t, with: "$1$2")
+        // Not after "set": "set 1 45 pounds" is set number 1 at 45.
+        t = RX.replace("(?<!set )(?<!sets )(?<!number )(?<!round )\\b([1-4]) ([2-9]\\d)\\b(?=\\s*(?:for|x|by|lbs?|pounds?|kgs?|kilos?)\\b)", in: t, with: "$1$2")
         return t
     }
 
