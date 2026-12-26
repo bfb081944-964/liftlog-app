@@ -32,6 +32,7 @@ struct HistoryView: View {
         }
         .overlay { if all.isEmpty { ContentUnavailableView("No workouts yet", systemImage: "calendar", description: Text("Finished workouts show up here.")) } }
         .navigationTitle("History")
+        .settingsButton()
     }
 
     private func detail(_ w: Workout) -> String {

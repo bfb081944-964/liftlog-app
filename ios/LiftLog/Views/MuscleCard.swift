@@ -16,7 +16,7 @@ struct WeekMusclesCard: View {
         SectionLabel(text: "Muscles this week")
         CardBox {
             VStack(alignment: .leading, spacing: 10) {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], alignment: .leading, spacing: 8) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], alignment: .leading, spacing: 8) {
                     ForEach(c) { g in
                         Button { picked = g.group } label: { chip(g) }
                             .buttonStyle(.plain)
@@ -40,8 +40,9 @@ struct WeekMusclesCard: View {
                 .foregroundStyle(g.done ? Color.okGreen : Color.secondary)
             VStack(alignment: .leading, spacing: 0) {
                 Text(g.group.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
                 Text(g.done ? (g.last.map { $0.formatted(.dateTime.weekday(.abbreviated)) } ?? "") + " · \(g.sets) set\(g.sets == 1 ? "" : "s")" : "Not yet")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
             Spacer(minLength: 0)
         }
@@ -57,18 +58,33 @@ struct GroupExercisesView: View {
     @Environment(\.dismiss) private var dismiss
     let group: MuscleGroup
 
+    /// "Last: Mon" for an exercise the person has logged.
+    private func lastDone(_ n: String) -> String {
+        guard let d = store.allEntries().filter({ $0.exercise == n }).compactMap({ $0.workout?.start }).max() else { return "" }
+        return "Last: " + d.formatted(.dateTime.month(.abbreviated).day())
+    }
+
     var body: some View {
         let mine = Set(store.knownNames)
         let list = store.suggestions(for: group, limit: 20)
         List {
             Section {
                 ForEach(list, id: \.self) { n in
-                    HStack {
+                    if mine.contains(n) {
+                        // One you've done: open its history, the same page as on the Exercises tab.
+                        NavigationLink { LiftDetailView(exercise: n) } label: {
+                            HStack {
+                                Text(n)
+                                Spacer()
+                                Text(lastDone(n)).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    } else {
                         Text(n)
-                        Spacer()
-                        if mine.contains(n) { Text("You've done this").font(.caption).foregroundStyle(.secondary) }
                     }
                 }
+            } header: {
+                Text(mine.isEmpty ? "" : "Tap one you've done to see your history")
             } footer: {
                 Text(group == .cardio ? "To log it, say something like “treadmill, 20 minutes”."
                      : "To log one, say something like “\(list.first ?? "bench press"), 10 reps at 100”.")
@@ -80,3 +96,21 @@ struct GroupExercisesView: View {
     }
 }
 
+
+extension View {
+    /// The Settings gear, top right, on every tab.
+    func settingsButton() -> some View { modifier(SettingsButton()) }
+}
+
+private struct SettingsButton: ViewModifier {
+    @State private var show = false
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { show = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("Settings")
+                }
+            }
+            .sheet(isPresented: $show) { SettingsView() }
+    }
+}

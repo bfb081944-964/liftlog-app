@@ -49,10 +49,10 @@ struct WorkoutView: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Workout")
         .toolbar {
-            if active != nil {
-                ToolbarItem(placement: .topBarTrailing) { Button("Finish") { store.finish() }.fontWeight(.semibold) }
-            } else {
-                ToolbarItem(placement: .topBarTrailing) { Button { showSettings = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("Settings") }
+            // Settings is in the same top-right spot on every tab; Finish sits beside it during a workout.
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if active != nil { Button("Finish") { store.finish() }.fontWeight(.semibold) }
+                Button { showSettings = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("Settings")
             }
         }
         .sheet(item: $editing) { EditSetSheet(entry: $0) }

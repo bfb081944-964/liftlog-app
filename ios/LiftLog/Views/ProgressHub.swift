@@ -23,6 +23,7 @@ struct ProgressHub: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Progress")
+        .settingsButton()
     }
 }
 
