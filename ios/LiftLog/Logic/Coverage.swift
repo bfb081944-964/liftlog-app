@@ -14,7 +14,8 @@ extension LiftStore {
     }
 
     /// Work sets (warm-ups don't count) per group since `from`.
-    func coverage(since from: Date = LiftStore.weekStart(.now)) -> [GroupCoverage] {
+    func coverage(since start: Date? = nil) -> [GroupCoverage] {
+        let from = start ?? Self.weekStart(.now)
         let es = allEntries().filter { !$0.isWarmup && ($0.workout?.start ?? .distantPast) >= from }
         return Self.coverageGroups.map { g in
             let mine = es.filter { $0.isCardio ? g == .cardio : group($0.exercise) == g }
