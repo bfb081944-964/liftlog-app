@@ -41,9 +41,11 @@ struct EditSetSheet: View {
                 .pickerStyle(.segmented)
                 .listRowBackground(Color.clear)
                 Section {
-                    stepper("Weight (\(entry.unit.rawValue))", value: weight == 0 ? "–" : fmt(weight),
-                            minus: { weight = max(0, weight - entry.unit.increment) }, plus: { weight += entry.unit.increment })
-                    stepper("Reps", value: reps == 0 ? "–" : "\(reps)", minus: { reps = max(0, reps - 1) }, plus: { reps += 1 })
+                    // Tap the number to type it (135 → 225 in one go), or nudge it with − / +.
+                    typedStepper("Weight (\(entry.unit.rawValue))", field: TextField("–", value: $weight, format: .number).keyboardType(.decimalPad),
+                                 minus: { weight = max(0, weight - entry.unit.increment) }, plus: { weight += entry.unit.increment })
+                    typedStepper("Reps", field: TextField("–", value: $reps, format: .number).keyboardType(.numberPad),
+                                 minus: { reps = max(0, reps - 1) }, plus: { reps += 1 })
                     stepper("Sets", value: "\(sets)", minus: { sets = max(1, sets - 1) }, plus: { sets += 1 })
                 }
                 }
@@ -75,6 +77,17 @@ struct EditSetSheet: View {
             }
         }
         .presentationDetents([.large])   // full height, so Delete is never hidden below the fold
+    }
+
+    private func typedStepper(_ label: String, field: some View, minus: @escaping () -> Void, plus: @escaping () -> Void) -> some View {
+        HStack {
+            Text(label)
+            Spacer()
+            Button(action: minus) { Image(systemName: "minus").frame(width: 44, height: 40) }.buttonStyle(.bordered)
+            field.font(.title2.weight(.semibold)).monospacedDigit().multilineTextAlignment(.center).frame(width: 72)
+                .accessibilityLabel(label)
+            Button(action: plus) { Image(systemName: "plus").frame(width: 44, height: 40) }.buttonStyle(.bordered)
+        }
     }
 
     private func stepper(_ label: String, value: String, minus: @escaping () -> Void, plus: @escaping () -> Void) -> some View {

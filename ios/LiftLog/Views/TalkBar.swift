@@ -203,7 +203,7 @@ struct ReplyCard: View {
         // A logged set is confirmed in one glance, then the card clears itself. Answers to questions stay until closed.
         .task(id: reply.id) {
             guard !reply.thinking, !reply.ops.isEmpty, reply.upsell.isEmpty, !reply.text.contains("?") else { return }
-            try? await Task.sleep(for: .seconds(8))
+            try? await Task.sleep(for: .seconds(12))   // long enough to read it and tap Fix words
             guard !Task.isCancelled else { return }
             withAnimation { assistant.dismiss(reply.id) }
         }

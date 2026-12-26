@@ -44,12 +44,6 @@ struct SettingsView: View {
                 }
                 Section("You") {
                     Picker("Units", selection: $store.unit) { Text("Pounds (lb)").tag(WeightUnit.lb); Text("Kilograms (kg)").tag(WeightUnit.kg) }
-                    Stepper("Height: \(heightIn == 0 ? "–" : "\(heightIn / 12)′ \(heightIn % 12)″")", value: $heightIn, in: 0...96)
-                    HStack {
-                        Text("Body weight")
-                        TextField("–", value: $bodyWeight, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
-                        Text(store.unit.rawValue).foregroundStyle(.secondary)
-                    }
                 }
                 Section {
                     Picker("How to progress", selection: $store.defaultStyle) { ForEach(ProgressionStyle.allCases) { Text($0.label).tag($0) } }
@@ -97,9 +91,9 @@ struct SettingsView: View {
                 }
                 if !previewNewUser {
                 Section {
-                    Button("Import from the web version") { showImport = true }
+                    if ProStore.isTestBuild { Button("Import from the web version") { showImport = true } }
                     ShareLink(item: Backup.export(store), preview: SharePreview("GymTalk backup")) { Text("Export backup") }
-                } footer: { Text("A backup is also saved by itself every week in the Files app: On My iPhone › GymTalk. To bring sets over from the web version: Settings → Copy backup there, then Import here.") }
+                } footer: { Text("A backup is also saved by itself every week in the Files app: On My iPhone › GymTalk.") }
                 Section {
                     Link("Privacy policy", destination: privacyURL)
                     Button("Delete all my data", role: .destructive) { confirmErase = true }

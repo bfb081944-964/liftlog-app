@@ -145,12 +145,20 @@ struct LiftDetailView: View {
             if !t.text.isEmpty { Section("Next time") { Text(t.text).foregroundStyle(Color.okGreen).fontWeight(.semibold) } }
             Section("Recent sessions") {
                 ForEach(Array(ss.reversed().prefix(5).enumerated()), id: \.offset) { _, s in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(Progress.summary(s.entries))
-                        Text(store.day(s.date) + (s.isLight ? " · light day" : "")).font(.caption).foregroundStyle(.secondary)
+                    // Tap to open that whole workout.
+                    NavigationLink { WorkoutDetailView(workout: s.workout) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Progress.summary(s.entries))
+                            Text(store.day(s.date) + (s.isLight ? " · light day" : "")).font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
+            Section {
+                Picker("Muscle group", selection: Binding(get: { store.group(exercise) }, set: { store.setGroup($0, for: exercise) })) {
+                    ForEach(MuscleGroup.allCases) { Text($0.title).tag($0) }
+                }
+            } footer: { Text("Used for workout titles in History and the Muscles this week card.") }
             Section("How to progress") {
                 Picker("Progression", selection: Binding(get: { store.info(exercise)?.progression }, set: { store.setStyle($0, for: exercise) })) {
                     Text("Default (\(store.defaultStyle.rawValue))").tag(ProgressionStyle?.none)

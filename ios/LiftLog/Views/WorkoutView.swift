@@ -114,12 +114,14 @@ struct WorkoutView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("\(ex), close")
+                        if Assistant.consent == "yes" {
                         Button { store.focus = focused ? nil : ex } label: {
                             Label(focused ? "Say the fix now" : "Fix by voice", systemImage: "mic.fill")
                                 .font(.caption.weight(focused ? .semibold : .regular)).foregroundStyle(focused ? Color.okGreen : Color.secondary)
                         }
                         .buttonStyle(.plain)
                         .accessibilityHint("Then tap the mic and say the change")
+                        }
                         Menu {
                             Button("Delete \(ex)", systemImage: "trash", role: .destructive) { deletingExercise = ex }
                         } label: {
@@ -151,7 +153,8 @@ struct WorkoutView: View {
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
                 .overlay { if focused { RoundedRectangle(cornerRadius: 16).stroke(Color.green, lineWidth: 2) } }
             } else {
-                Button { withAnimation { expanded.insert(ex); collapsed.remove(ex) }; store.focus = ex } label: {
+                // Opening a card is just looking: it doesn't change where the next set goes.
+                Button { withAnimation { expanded.insert(ex); collapsed.remove(ex) } } label: {
                     HStack {
                         Text(ex).font(.headline).lineLimit(1).truncationMode(.tail)
                         Spacer(minLength: 12)
