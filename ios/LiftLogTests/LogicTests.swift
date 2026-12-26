@@ -88,6 +88,8 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(OfflineParser.digits("one oh five for ten"), "105 for 10")
         XCTAssertEqual(OfflineParser.digits("one hundred and five for ten"), "105 for 10")
         XCTAssertEqual(OfflineParser.digits("10 reps at 135"), "10 reps at 135")
+        XCTAssertEqual(OfflineParser.digits("one leg press 90 for 10"), "one leg press 90 for 10")
+        XCTAssertEqual(OfflineParser.digits("one arm row fifty for ten"), "one arm row 50 for 10")
         let a = OfflineParser.parse("bench press one thirty five for eight", defaultUnit: .lb, resolve: resolve)
         XCTAssertEqual(a.first?.weight, 135); XCTAssertEqual(a.first?.reps, 8)
     }
