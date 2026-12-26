@@ -14,12 +14,15 @@ struct HistoryView: View {
         let done = all
         List {
             ForEach(weeks(done), id: \.label) { wk in
-                Section("\(wk.label) · \(wk.items.count) workout\(wk.items.count > 1 ? "s" : "")") {
-                    ForEach(wk.items) { w in
-                        NavigationLink { WorkoutDetailView(workout: w) } label: {
+                Section("\(wk.label) · \(wk.days.count) day\(wk.days.count > 1 ? "s" : "")") {
+                    // One row per day: a cardio session and a lifting session on the same day read as one day of training.
+                    ForEach(wk.days, id: \.first?.id) { ws in
+                        NavigationLink {
+                            if ws.count == 1 { WorkoutDetailView(workout: ws[0]) } else { DayDetailView(workouts: ws) }
+                        } label: {
                             VStack(alignment: .leading, spacing: 2) {
-                                HStack { Text(store.title(w)).font(.headline); if w.isLight { LightTag() } }
-                                Text(detail(w)).font(.subheadline).foregroundStyle(.secondary)
+                                HStack { Text(dayTitle(ws)).font(.headline); if ws.contains(where: \.isLight) { LightTag() } }
+                                Text(dayDetail(ws)).font(.subheadline).foregroundStyle(.secondary)
                             }
                             .padding(.vertical, 2)
                         }
@@ -39,7 +42,35 @@ struct HistoryView: View {
         return s
     }
 
-    struct Week { var label: String; var items: [Workout] }
+    struct Week {
+        var label: String
+        var items: [Workout]
+        /// Workouts grouped by calendar day, newest day first (same order as items).
+        var days: [[Workout]] {
+            var out: [[Workout]] = []
+            for w in items {
+                if let last = out.last?.first, Calendar.current.isDate(last.start, inSameDayAs: w.start) { out[out.count - 1].append(w) }
+                else { out.append([w]) }
+            }
+            return out
+        }
+    }
+
+    /// "Shoulders · Cardio": the day's workout titles, each group once.
+    private func dayTitle(_ ws: [Workout]) -> String {
+        var parts: [String] = []
+        for w in ws.reversed() { for p in store.title(w).components(separatedBy: " · ") where !parts.contains(p) { parts.append(p) } }
+        return parts.joined(separator: " · ")
+    }
+
+    private func dayDetail(_ ws: [Workout]) -> String {
+        if ws.count == 1 { return detail(ws[0]) }
+        let n = Set(ws.flatMap { $0.sortedEntries.map(\.exercise) }).count
+        let minutes = ws.reduce(0.0) { $0 + ($1.isQuickLog ? 0 : $1.duration) } / 60
+        var s = "\(store.day(ws[0].start)) · \(n) exercise\(n > 1 ? "s" : "")"
+        if minutes >= 2 { s += " · \(Int(minutes.rounded())) min" }
+        return s
+    }
 
     private func weeks(_ ws: [Workout]) -> [Week] {
         var cal = Calendar.current; cal.firstWeekday = 2
@@ -262,5 +293,30 @@ struct SummaryView: View {
     private func stat(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading) { Text(label).font(.caption).foregroundStyle(.secondary); Text(value).font(.title2.weight(.semibold)) }
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A day with more than one workout (say, a bike ride and a lifting session): one link per session.
+struct DayDetailView: View {
+    @Environment(LiftStore.self) private var store
+    let workouts: [Workout]
+    var body: some View {
+        let _ = store.revision
+        List {
+            ForEach(workouts.reversed()) { w in
+                if !w.isDeleted, w.modelContext != nil {
+                    NavigationLink { WorkoutDetailView(workout: w) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(store.title(w)).font(.headline)
+                            Text(w.start.formatted(date: .omitted, time: .shortened) + (w.sortedEntries.first.map { " · " + LiftStore.text($0) } ?? "") + (w.sortedEntries.count > 1 ? " and more" : ""))
+                                .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+        }
+        .navigationTitle(workouts.first.map { store.day($0.start) } ?? "")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
