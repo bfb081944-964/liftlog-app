@@ -147,7 +147,7 @@ final class LiftStore {
     func undo(_ ops: [Op]) {
         for op in ops.reversed() {
             switch op {
-            case .added(let id): if let e = entry(id) { context.delete(e) }
+            case .added(let id): if let e = entry(id) { context.delete(e); VoiceLog.shared.setUndone(id) }
             case .edited(let s): if let e = entry(s.id) { s.apply(e) }
             case .deleted(let s):
                 let e = SetEntry(exercise: s.exercise); s.apply(e); e.id = s.id
@@ -327,6 +327,7 @@ final class LiftStore {
         }
         lastTouched = id
         save()
+        VoiceLog.shared.setChanged(id, to: "→ " + e.exercise + " " + Self.short(e))
         return EditResult(before: beforeText, after: Self.short(e), exercise: e.exercise)
     }
 
@@ -335,6 +336,7 @@ final class LiftStore {
         guard let e = entry(id) else { return nil }
         let t = e.exercise + " " + Self.text(e)
         turnOps.append(.deleted(Snapshot(e)))
+        VoiceLog.shared.setChanged(id, to: "deleted")
         context.delete(e)
         if lastTouched == id { lastTouched = nil }
         save()
