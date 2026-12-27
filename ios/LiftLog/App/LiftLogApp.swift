@@ -103,7 +103,7 @@ struct RootView: View {
                 // The mic can't keep listening in the background; stop cleanly instead of showing a dead mic.
                 if p == .background { voice.stop(send: false) }
             }
-            .fullScreenCover(isPresented: $showWelcome) { WelcomeView { seenWelcome = true; showWelcome = false } }
+            .fullScreenCover(isPresented: $showWelcome) { WelcomeView { seenWelcome = true; showWelcome = false }.environment(s) }
             .onAppear {
                 store.checkAutoFinish(); AutoBackup.runIfDue(store)
                 Milestones.prime(store)
