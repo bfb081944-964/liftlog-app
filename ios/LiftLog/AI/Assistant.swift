@@ -74,6 +74,7 @@ final class Assistant {
         if recent.last?.q == r.heard { recent.removeLast() }
         reply = nil
         draft = r.heard
+        VoiceLog.shared.fixingLast()
     }
 
     func show(_ text: String, ops: [LiftStore.Op] = [], heard: String = "") { reply = Reply(heard: heard, text: text, ops: ops) }
@@ -88,6 +89,7 @@ final class Assistant {
         var answer: String
         var upsell = ""
         var offerSmart = false
+        var route = "phone"
         let finished = store.finishedWorkouts.count
         let coach = LiftStore.isQuestion(text)
         if let r = store.voiceResume(text) {
@@ -108,17 +110,21 @@ final class Assistant {
             pendingText = text; askConsent = true
             return
         } else if Self.consent != "yes" {
+            route = "simple"
             answer = store.offlineReply(store.withCurrentExercise(text))
             // They chose simple mode, and this needed more (a question, a fix, words it didn't follow): offer smart voice right here.
             offerSmart = !quiet && (coach || !store.turnHasChanges)
         } else if coach && !pro.coachAllowed(finishedWorkouts: finished) {
             // Free plan: questions get the simple on-phone answer (last time, targets); Pro answers anything.
+            route = "simple"
             answer = store.offlineReply(store.withCurrentExercise(text))
             upsell = "That's the simple answer. GymTalk Pro answers any question about your training and coaches your next workout."
         } else if !coach && !pro.logAllowed(finishedWorkouts: finished, activeWorkout: store.active?.id) {
+            route = "simple"
             answer = store.offlineReply(store.withCurrentExercise(text))
             upsell = "You've used today's free smart logging, so I used simple mode. Pro makes it unlimited."
         } else {
+            route = "smart"
             do {
                 answer = try await converse(text, mode: coach ? "coach" : "log")
                 if !coach { pro.useAITurn(finishedWorkouts: finished, activeWorkout: store.active?.id) }
@@ -155,6 +161,10 @@ final class Assistant {
         recent = Array(recent.suffix(20))
         if let d = try? JSONEncoder().encode(recent) { UserDefaults.standard.set(d, forKey: "recent") }
         reply = Reply(heard: text, text: answer, ops: ops, upsell: upsell, win: win, offerSmart: offerSmart)
+        let logged = added.compactMap { store.entry($0) }
+        // Not while previewing as a new user: that copy is thrown away.
+        if store.keySuffix.isEmpty { VoiceLog.shared.add(heard: text, route: route, reply: answer, setIDs: added,
+                            saved: logged.map { $0.exercise + " " + ($0.isWarmup ? "warm-up " : "") + LiftStore.setText($0) }) }
         if !added.isEmpty { savedCount += 1 }
         if !quiet { Speaker.shared.say(win.isEmpty ? answer : answer + "\n" + win, force: force) }
         busy = false
