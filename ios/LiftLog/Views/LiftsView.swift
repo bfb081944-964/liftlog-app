@@ -127,36 +127,9 @@ struct LiftDetailView: View {
                 }
             }
             let unlocked = pro.unlocked(finishedWorkouts: store.finishedWorkouts.count)
-            if reg.count == 1, !cardio {
-                Section(chartTitle) {
-                    SamplePreview(caption: "Log \(exercise) once more to see your chart") { SampleTrendChart(plain: true) }
-                }
-            }
-            if reg.count > 1, !unlocked {
-                Section(chartTitle) { ProTeaser(text: "See this exercise's progress chart.") }
-            }
-            if reg.count > 1, unlocked {
-                Section(chartTitle) {
-                    Chart(Array(reg.suffix(12).enumerated()), id: \.offset) { i, s in
-                        LineMark(x: .value("Date", s.date), y: .value("Value", metric(s.entries))).foregroundStyle(Color.okGreen)
-                        PointMark(x: .value("Date", s.date), y: .value("Value", metric(s.entries))).foregroundStyle(Color.okGreen)
-                    }
-                    .chartYScale(domain: .automatic(includesZero: false))
-                    .frame(height: 180)
-                }
-            }
+            chartSection(reg: reg, cardio: cardio, unlocked: unlocked, title: chartTitle, metric: metric)
             if !t.text.isEmpty { Section("Next time") { Text(t.text).foregroundStyle(Color.okGreen).fontWeight(.semibold) } }
-            Section("Recent sessions") {
-                ForEach(Array(ss.reversed().prefix(5).enumerated()), id: \.offset) { _, s in
-                    // Tap to open that whole workout.
-                    NavigationLink { WorkoutDetailView(workout: s.workout) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(Progress.summary(s.entries))
-                            Text(store.day(s.date) + (s.isLight ? " · light day" : "")).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
+            recentSessions(Array(ss.reversed().prefix(5)))
             Section {
                 Picker("Muscle group", selection: Binding(get: { store.group(exercise) }, set: { store.setGroup($0, for: exercise) })) {
                     ForEach(MuscleGroup.allCases) { Text($0.title).tag($0) }
@@ -177,6 +150,45 @@ struct LiftDetailView: View {
             }
         }
         .navigationTitle(exercise)
+    }
+
+    /// The chart, a preview of it after one session, or the Pro teaser.
+    @ViewBuilder private func chartSection(reg: [LiftStore.Session], cardio: Bool, unlocked: Bool, title: String,
+                                           metric: @escaping ([SetEntry]) -> Double) -> some View {
+        if reg.count == 1, !cardio {
+            Section(title) {
+                SamplePreview(caption: "Log \(exercise) once more to see your chart") { SampleTrendChart(plain: true) }
+            }
+        } else if reg.count > 1, !unlocked {
+            Section(title) { ProTeaser(text: "See this exercise's progress chart.") }
+        } else if reg.count > 1 {
+            let pts: [(date: Date, value: Double)] = reg.suffix(12).map { ($0.date, metric($0.entries)) }
+            Section(title) {
+                Chart(Array(pts.enumerated()), id: \.offset) { _, p in
+                    LineMark(x: .value("Date", p.date), y: .value("Value", p.value)).foregroundStyle(Color.okGreen)
+                    PointMark(x: .value("Date", p.date), y: .value("Value", p.value)).foregroundStyle(Color.okGreen)
+                }
+                .chartYScale(domain: .automatic(includesZero: false))
+                .frame(height: 180)
+            }
+        }
+    }
+
+    /// The last 5 sessions; tap one to open that whole workout. Its own function keeps body small enough for the compiler.
+    @ViewBuilder private func recentSessions(_ list: [LiftStore.Session]) -> some View {
+        Section("Recent sessions") {
+            ForEach(Array(list.enumerated()), id: \.offset) { _, s in
+                NavigationLink { WorkoutDetailView(workout: s.workout) } label: { sessionRow(s) }
+            }
+        }
+    }
+
+    private func sessionRow(_ s: LiftStore.Session) -> some View {
+        let when: String = store.day(s.date) + (s.isLight ? " · light day" : "")
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(Progress.summary(s.entries))
+            Text(when).font(.caption).foregroundStyle(.secondary)
+        }
     }
 
     // Built outside body: inline, these made the screen too slow for the compiler to check.
