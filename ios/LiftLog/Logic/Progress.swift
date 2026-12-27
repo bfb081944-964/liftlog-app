@@ -173,7 +173,7 @@ enum Progress {
             let a = cardio(now), b = cardio(prev, in: cardio(now).unit)
             if a.dist > 0, b.dist > 0, a.min > 0, b.min > 0, a.dist == b.dist {
                 let d = b.min - a.min
-                return d == 0 ? "" : (d > 0 ? "+" : "−") + fmt(abs(d)) + " min " + (d > 0 ? "faster" : "slower")
+                return d == 0 ? "" : (d > 0 ? "+" : "−") + fmt(abs(d)) + " min " + (d > 0 ? "faster" : "slower")   // the sign marks a win for callers
             }
             if a.dist > 0, b.dist > 0 { let d = a.dist - b.dist; return d == 0 ? "" : (d > 0 ? "+" : "−") + fmt(abs(d)) + " " + a.unit }
             if a.min > 0, b.min > 0 { let d = a.min - b.min; return d == 0 ? "" : (d > 0 ? "+" : "−") + fmt(abs(d)) + " min" }
