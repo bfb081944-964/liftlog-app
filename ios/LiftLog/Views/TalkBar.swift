@@ -58,12 +58,7 @@ struct TalkBar: View {
                 .padding(16).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
             } else if let r = assistant.reply { ReplyCard(reply: r, showRecent: $showRecent) }
             HStack(spacing: 12) {
-                Button {
-                    if dictating { if typed.trimmingCharacters(in: .whitespaces).isEmpty { focused = true } else { sendTyped() } }
-                    else if handsFree || voice.isListening {
-                        Task { voice.hints = store.recentNames(45); await voice.toggle { text in Task { await assistant.send(text) } } }
-                    } else { dictating = true; typing = true; focused = true }
-                } label: {
+                Button { micTapped() } label: {
                     let sending = voice.isListening || (dictating && !typed.isEmpty)
                     ZStack {
                         Circle().fill(sending ? Color.blue : Color.green)
@@ -84,7 +79,8 @@ struct TalkBar: View {
                         .padding(.horizontal, 14).frame(height: 48)
                         .background(Color(.secondarySystemBackground), in: Capsule())
                 } else {
-                    Button { if !voice.isListening { typing = true; focused = true } } label: {
+                    // "Say your next set" does what it says: tapping it starts the mic. The keyboard icon is for typing.
+                    Button { if !voice.isListening && !assistant.busy { micTapped() } } label: {
                         Text(prompt).font(.body).foregroundStyle(voice.isListening ? .primary : .secondary)
                             .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -132,6 +128,13 @@ struct TalkBar: View {
             guard let d else { return }
             typed = d; typing = true; focused = true; assistant.draft = nil
         }
+    }
+
+    private func micTapped() {
+        if dictating { if typed.trimmingCharacters(in: .whitespaces).isEmpty { focused = true } else { sendTyped() } }
+        else if handsFree || voice.isListening {
+            Task { voice.hints = store.recentNames(45); await voice.toggle { text in Task { await assistant.send(text) } } }
+        } else { dictating = true; typing = true; focused = true }
     }
 
     private func sendTyped() {

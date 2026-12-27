@@ -125,7 +125,7 @@ struct WorkoutDetailView: View {
             }
             ForEach(uniqueNames(es), id: \.self) { ex in
                 let sets = es.filter { $0.exercise == ex }
-                Section(ex) {
+                Section {
                     FlowLayout {
                         ForEach(sets) { e in
                             Button { editing = e } label: { SetChip(entry: e) }.buttonStyle(.plain)
@@ -140,13 +140,23 @@ struct WorkoutDetailView: View {
                         Button { newSet = store.addSet(like: last) } label: { Label("Add a set", systemImage: "plus") }
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen)
                     }
-                    Button(role: .destructive) { deletingExercise = ex } label: { Label("Delete \(ex)", systemImage: "trash") }
-                        .font(.subheadline)
+                } header: {
+                    // Deleting a whole exercise is rare, so it lives in a menu instead of a red button under every exercise.
+                    HStack {
+                        Text(ex)
+                        Spacer()
+                        Menu {
+                            Button("Delete \(ex)", systemImage: "trash", role: .destructive) { deletingExercise = ex }
+                        } label: {
+                            Image(systemName: "ellipsis.circle").font(.body).frame(width: 44, height: 32).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("More for \(ex)")
+                    }
                 }
             }
             Section {
                 Toggle("Light day", isOn: Binding(get: { workout.isLight }, set: { store.setLight($0, workout: workout) }))
-            } footer: { Text("Light days stay in your history but don't change your targets. Tap a set to change or delete it, or add one you forgot.") }
+            } footer: { Text("Light days stay in your history but don't change your targets.") }
             Section {
                 Button("Delete workout", role: .destructive) { confirmDelete = true }
             }
@@ -259,7 +269,7 @@ struct SummaryView: View {
                     Section {
                         Button { showPaywall = true } label: {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Keep your coach").font(.headline).foregroundStyle(.primary)
+                                Text("Keep GymTalk Pro").font(.headline).foregroundStyle(.primary)
                                 Text("Ask anything about your training, see your report and lift charts, and log hands-free with Siri. \(pro.priceLine).")
                                     .font(.subheadline).foregroundStyle(.secondary)
                             }
@@ -269,7 +279,7 @@ struct SummaryView: View {
                 Section {
                     Button { dismiss(); page = .dashboard; store.selectedTab = 2 } label: {
                         HStack {
-                            Text("\(store.stats(from: LiftStore.weekStart(.now)).workouts) of \(goal) workouts this week").foregroundStyle(.primary)
+                            Text("\(store.stats(from: LiftStore.weekStart(.now)).workouts) of \(goal) training days this week").foregroundStyle(.primary)
                             Spacer()
                             Text("See progress ›").fontWeight(.semibold).foregroundStyle(Color.okGreen)
                         }

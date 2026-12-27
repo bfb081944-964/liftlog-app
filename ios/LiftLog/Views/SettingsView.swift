@@ -18,6 +18,7 @@ struct SettingsView: View {
         nonmutating set { if previewNewUser { aiConsentPreview = newValue } else { aiConsentReal = newValue } }
     }
     @AppStorage("previewNewUser") private var previewNewUser = false
+    @AppStorage("weekGoal") private var weekGoal = 3
     @AppStorage("speakReplies") private var speak = Speaker.Mode.headphones.rawValue
     @State private var cloudNote: String?
     @State private var showImport = false
@@ -45,9 +46,10 @@ struct SettingsView: View {
                 if ProStore.isTestBuild {
                     VoiceLogSection()
                 }
-                Section("You") {
+                Section {
                     Picker("Units", selection: $store.unit) { Text("Pounds (lb)").tag(WeightUnit.lb); Text("Kilograms (kg)").tag(WeightUnit.kg) }
-                }
+                    Stepper("Weekly goal: \(weekGoal) day\(weekGoal == 1 ? "" : "s")", value: $weekGoal, in: 1...7)
+                } header: { Text("You") } footer: { Text("Days you want to train each week. Your streak counts weeks in a row at this goal.") }
                 Section {
                     Picker("How to progress", selection: $store.defaultStyle) { ForEach(ProgressionStyle.allCases) { Text($0.label).tag($0) } }
                 } footer: { Text("You can also set this per lift, or just say “for curls I only want to add reps”.") }
@@ -82,7 +84,7 @@ struct SettingsView: View {
                         if trial > 0 {
                             Text("Free trial: everything in Pro for your next \(trial) workout\(trial == 1 ? "" : "s"). Logging and your history stay free after that.").foregroundStyle(.secondary)
                         } else {
-                            Text("Free plan: logging and your whole history. \(pro.aiTurnsLeft) of \(ProStore.freeAITurnsPerDay) smart logs left today; a workout in progress is never cut off.").foregroundStyle(.secondary)
+                            Text("Free plan: logging and your whole history. \(pro.aiTurnsLeft) of \(ProStore.freeAITurnsPerDay) smart voice logs left today; a workout in progress is never cut off.").foregroundStyle(.secondary)
                         }
                     }
                     if !pro.isPro { Button("Restore purchase") { Task { await pro.restore() } } }

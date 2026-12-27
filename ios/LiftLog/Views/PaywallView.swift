@@ -14,12 +14,12 @@ struct PaywallView: View {
                     Text("Get stronger every workout").font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
                     Text("GymTalk Pro").foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 14) {
-                        row("bubble.left.and.text.bubble.right", "Your coach knows every lift", "Ask anything: “what should I do on bench today?”, “how's my squat going?”")
-                        row("chart.line.uptrend.xyaxis", "See your strength climb", "The Report and a chart for every lift.")
+                        row("bubble.left.and.text.bubble.right", "Ask about any exercise", "Ask anything: “what should I do on bench today?”, “how's my squat going?”")
+                        row("chart.line.uptrend.xyaxis", "See your strength climb", "The Report and a chart for every exercise.")
                         row("airpods", "Hands-free with Siri", "Log with your phone in your pocket.")
                         row("waveform", "Unlimited smart voice", "Say sets any way you like, every workout.")
                     }
-                    Text("Always free: logging your sets, your whole history, the Dashboard and “what did I do last time?”.")
+                    Text("Always free: logging your sets, your whole history, Overview and “what did I do last time?”.")
                         .font(.footnote).foregroundStyle(.secondary)
                     Button { Task { await pro.buy() } } label: {
                         Group { if pro.busy { ProgressView() } else { Text("Get Pro: \(pro.priceLine)") } }

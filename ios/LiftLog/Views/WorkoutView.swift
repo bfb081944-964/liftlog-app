@@ -219,7 +219,7 @@ struct WorkoutView: View {
                 else { assistant.show("After your first workout, I'll answer this with your sets and weights from last time, so you know what to add next.", heard: askEx) }
             }
             Divider().padding(.leading, 56)
-            row("sparkles", "Ask your coach", example: coachEx) {
+            row("sparkles", "Ask about your training", example: coachEx) {
                 if Assistant.consent != "yes" { assistant.offerSmartVoice(hasHistory ? coachEx : "") }
                 else if hasHistory { Task { await assistant.send(coachEx) } }
                 else { assistant.show("After a couple of workouts, I'll tell you how each lift is trending and what to aim for next.", heard: coachEx) }

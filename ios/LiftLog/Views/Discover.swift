@@ -50,7 +50,7 @@ struct WelcomeView: View {
                 .tag(2)
                 if askAI {
                     card(icon: "sparkles",
-                         title: "Meet your AI coach",
+                         title: "Turn on smart voice",
                          text: "Turn on smart voice and just talk. Fix mistakes by voice and ask about your training.") {
                         VStack(alignment: .leading, spacing: 8) {
                             coachLine("“no, that was 8 reps”")

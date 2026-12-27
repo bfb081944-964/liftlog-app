@@ -57,7 +57,7 @@ struct SetChip: View {
     }
 }
 
-/// Last time and today's target under an exercise.
+/// Under the sets: only what the line above doesn't already say (a light day in between, or a first time).
 struct TargetLines: View {
     @Environment(LiftStore.self) private var store
     let exercise: String
@@ -68,9 +68,9 @@ struct TargetLines: View {
         let t = store.target(exercise, skip: workout)
         VStack(alignment: .leading, spacing: 2) {
             if let a = t.any {
-                Text("Last\(a.isLight ? " (light day)" : ""), \(store.day(a.date)): \(Progress.summary(a.entries))").foregroundStyle(.secondary)
-                if let r = t.regular, r.workout.id != a.workout.id {
-                    Text("Last regular, \(store.day(r.date)): \(Progress.summary(r.entries))").foregroundStyle(.secondary)
+                // The "To beat" line above already shows the last full workout; only add a light day that came after it.
+                if a.isLight || t.regular == nil || workout?.isLight == true {
+                    Text("Last\(a.isLight ? " (light day)" : ""), \(store.day(a.date)): \(Progress.summary(a.entries))").foregroundStyle(.secondary)
                 }
             } else {
                 Text("First time logging this.").foregroundStyle(.secondary)
@@ -97,7 +97,7 @@ struct BeatLine: View {
             Text("▲ \(up) vs last time. You beat it 💪").font(.body.weight(.bold)).foregroundStyle(Color.okGreen)
         } else if let r = t.regular {
             VStack(alignment: .leading, spacing: 2) {
-                (Text("To beat: ").bold().foregroundColor(Color.okGreen) + Text(Progress.beatText(r.entries)))
+                (Text("To beat: ").bold().foregroundColor(Color.okGreen) + Text(Progress.beatText(r.entries)) + Text(" · last full workout, \(store.day(r.date))").foregroundColor(.secondary))
                 if !t.text.isEmpty { Text(t.text).font(.caption).foregroundStyle(.secondary) }
             }
         }

@@ -62,7 +62,7 @@ struct GoalRing: View {
             Text("\(value)/\(goal)").font(.title3.weight(.bold)).monospacedDigit()
         }
         .frame(width: 80, height: 80)
-        .accessibilityElement().accessibilityLabel("\(value) of \(goal) workouts this week")
+        .accessibilityElement().accessibilityLabel("\(value) of \(goal) training days this week")
     }
 }
 
@@ -156,23 +156,22 @@ struct DashboardSection: View {
                 GoalRing(value: wk.workouts, goal: goal)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("This week").font(.headline)
-                    Text(plural(wk.workouts, "workout") + " of \(goal)").font(.subheadline)
+                    Text(plural(wk.workouts, "training day") + " of \(goal)").font(.subheadline)
                     Text(left > 0 ? "\(left) more to hit your goal" : "Goal hit 💪")
                         .font(.caption.weight(left > 0 ? .regular : .semibold)).foregroundStyle(left > 0 ? Color.secondary : Color.okGreen)
                     if wk.cardioSessions > 0 {
                         Text("Cardio: " + Progress.cardioText(wk.cardio, words: false, withPace: false)).font(.caption).foregroundStyle(.secondary)
                     }
-                    Stepper("Weekly goal: \(goal)", value: $goal, in: 1...7).font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
         HStack(alignment: .top, spacing: 12) {
             if st > 0 { Tile(value: plural(st, "week") + " 🔥", label: "in a row at your goal") }
-            else if !store.finishedWorkouts.isEmpty { Tile(value: "0 weeks", label: "Hit \(goal) workouts this week to start a streak") }
+            else if !store.finishedWorkouts.isEmpty { Tile(value: "0 weeks", label: "Train \(goal) days this week to start a streak") }
             else { SamplePreview(caption: "Hit your goal this week to start") { Tile(value: "3 weeks 🔥", label: "streak") } }
             if m30.beat.n > 0 {
                 Tile(value: "\(Int((100 * Double(m30.beat.b) / Double(m30.beat.n)).rounded()))%",
-                     label: "of exercises beat last time (\(m30.beat.b) of \(m30.beat.n), last 30 days)")
+                     label: "beat last time · \(m30.beat.b) of \(m30.beat.n) exercises, last 30 days")
             } else { SamplePreview(caption: "After you repeat an exercise") { Tile(value: "80%", label: "beat last time") } }
         }
     }
@@ -210,7 +209,7 @@ struct ReportSection: View {
                 .pickerStyle(.segmented)
         }
         if !unlocked {
-            CardBox { ProTeaser(text: "Your report: workouts, sets, time, where your sets went, and how often you beat last time.") }
+            CardBox { ProTeaser(text: "Your report: training days, sets, training time, where your sets went and new bests.") }
         } else {
             let p = store.stats(from: from.addingTimeInterval(-Double(days) * 86400), to: from)
             Text(days == 365 ? from.formatted(.dateTime.month(.abbreviated).day().year()) + " – " + Date.now.formatted(.dateTime.month(.abbreviated).day().year())
@@ -220,27 +219,20 @@ struct ReportSection: View {
                 CardBox { Text("No workouts in the last \(label).").foregroundStyle(.secondary) }
             } else {
                 HStack(alignment: .top, spacing: 8) {
-                    Tile(value: "\(s.workouts)", label: s.workouts == 1 ? "workout" : "workouts")
+                    Tile(value: "\(s.workouts)", label: s.workouts == 1 ? "training day" : "training days")
                     Tile(value: "\(s.sets)", label: "work sets")
                     Tile(value: LiftStore.hm(s.time), label: "training time")
                 }
                 let d = s.workouts - p.workouts
                 VStack(alignment: .leading, spacing: 2) {
-                    if days > 7 { Text("About " + fmt((Double(s.workouts) / (Double(days) / 7) * 10).rounded() / 10) + " workouts a week.").foregroundStyle(.secondary) }
+                    if days > 7 { Text("About " + fmt((Double(s.workouts) / (Double(days) / 7) * 10).rounded() / 10) + " training days a week.").foregroundStyle(.secondary) }
                     if p.workouts > 0 || d != 0 {
-                        Text(d > 0 ? "▲ \(plural(d, "more workout")) than the \(label) before (\(p.workouts))" : d < 0 ? "\(plural(-d, "fewer workout")) than the \(label) before (\(p.workouts))" : "Same number of workouts as the \(label) before")
+                        Text(d > 0 ? "▲ \(plural(d, "more training day")) than the \(label) before (\(p.workouts))" : d < 0 ? "\(plural(-d, "fewer training day")) than the \(label) before (\(p.workouts))" : "Same number of training days as the \(label) before")
                             .fontWeight(d > 0 ? .semibold : .regular).foregroundStyle(d > 0 ? Color.okGreen : Color.secondary)
                     }
                 }
                 .font(.caption).padding(.horizontal, 4)
-                if s.beat.n > 0 {
-                    CardBox {
-                        VStack(alignment: .leading, spacing: 8) {
-                            (Text("Beat last time on ") + Text("\(s.beat.b) of \(s.beat.n)").bold() + Text(" exercises (\(Int((100 * Double(s.beat.b) / Double(s.beat.n)).rounded()))%)")).font(.subheadline)
-                            ProgressView(value: Double(s.beat.b), total: Double(s.beat.n)).tint(.green)
-                        }
-                    }
-                }
+                // "Beat last time" is the tile at the top of Overview; not repeated here.
                 if !s.groups.isEmpty {
                     SectionLabel(text: "Where your sets went")
                     CardBox {
@@ -268,7 +260,7 @@ struct ReportSection: View {
     }
 
     private func shareText(_ s: LiftStore.Stats, _ bests: [LiftStore.Best]) -> String {
-        var o = ["GymTalk, last \(label):", plural(s.workouts, "workout") + ", \(s.sets) work sets, " + LiftStore.hm(s.time) + " training time."]
+        var o = ["GymTalk, last \(label):", plural(s.workouts, "training day") + ", \(s.sets) work sets, " + LiftStore.hm(s.time) + " training time."]
         if s.beat.n > 0 { o.append("Beat last time on \(s.beat.b) of \(s.beat.n) exercises.") }
         if s.cardioSessions > 0 { o.append("Cardio: " + Progress.cardioText(s.cardio, words: false) + ".") }
         if !bests.isEmpty { o.append("New bests: " + bests.prefix(5).map { "\($0.exercise) \($0.text)" }.joined(separator: ", ") + ".") }
@@ -293,7 +285,7 @@ struct WeekGlance: View {
             HStack(spacing: 12) {
                 GoalRing(value: n, goal: goal).scaleEffect(0.6).frame(width: 48, height: 48)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(n) of \(goal) workouts this week").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Text("\(n) of \(goal) training days this week").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     Text(sub).font(.caption).foregroundStyle(left > 0 ? Color.secondary : Color.okGreen)
                 }
                 Spacer()

@@ -113,12 +113,15 @@ struct LiftDetailView: View {
         }
         let best = ss.map { metric($0.entries) }.max() ?? 0
         let bestUnit = cardio ? (distUnit ?? "min") : (ss.last.map { Progress.unit($0.entries).rawValue } ?? "")
-        let chartTitle = cardio ? (bestUnit == "min" ? "Minutes" : "Distance") : "Top work set"
+        let chartTitle = cardio ? (bestUnit == "min" ? "Minutes" : "Distance (\(bestUnit))") : "Heaviest work set (\(bestUnit))"
+        // Same best as the New bests list: the top regular (not light-day) session, shown as "150 lb × 6".
+        let bestSession = reg.max { metric($0.entries) < metric($1.entries) }
+        let bestText = bestSession.map { Progress.beatText($0.entries) } ?? ""
         let t = store.target(exercise, skip: store.active)
         List {
             Section {
                 HStack {
-                    stat("Best", best > 0 ? fmt(best) + " " + bestUnit : "BW")
+                    stat("Best", best > 0 && !bestText.isEmpty ? bestText : (best > 0 ? fmt(best) + " " + bestUnit : "BW"))
                     stat("Sessions", "\(ss.count)")
                     stat("Group", store.group(exercise).title)
                 }
@@ -130,7 +133,7 @@ struct LiftDetailView: View {
                 }
             }
             if reg.count > 1, !unlocked {
-                Section(chartTitle) { ProTeaser(text: "See this lift's progress chart.") }
+                Section(chartTitle) { ProTeaser(text: "See this exercise's progress chart.") }
             }
             if reg.count > 1, unlocked {
                 Section(chartTitle) {
