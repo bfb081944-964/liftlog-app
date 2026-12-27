@@ -42,6 +42,9 @@ struct SettingsView: View {
                         Text("Shows the welcome screens and the empty app a new user sees, on a separate blank copy. Anything you log while previewing is thrown away. Your real workouts aren't touched.")
                     }
                 }
+                if ProStore.isTestBuild {
+                    VoiceLogSection()
+                }
                 Section("You") {
                     Picker("Units", selection: $store.unit) { Text("Pounds (lb)").tag(WeightUnit.lb); Text("Kilograms (kg)").tag(WeightUnit.kg) }
                 }
@@ -267,5 +270,32 @@ struct OnboardingView: View {
 
     private func row(_ icon: String, _ text: String) -> some View {
         HStack(spacing: 14) { Image(systemName: icon).foregroundStyle(Color.okGreen).frame(width: 28); Text(text) }
+    }
+}
+
+
+/// Testers send what the phone heard next to what they corrected it to, so the app can learn the words it gets wrong.
+struct VoiceLogSection: View {
+    @State private var count = VoiceLog.shared.entries.count
+    @State private var fixed = VoiceLog.shared.correctedCount
+    @State private var confirmClear = false
+
+    var body: some View {
+        Section {
+            ShareLink(item: VoiceLog.shared.exportURL(), preview: SharePreview("GymTalk voice log")) {
+                Label("Send voice log", systemImage: "square.and.arrow.up")
+            }
+            .disabled(count == 0)
+            if count > 0 {
+                Button("Clear voice log", role: .destructive) { confirmClear = true }
+            }
+        } header: { Text("Help improve voice") } footer: {
+            Text(count == 0 ? "As you log by voice, GymTalk keeps a list of what it heard and anything you fixed afterwards. It stays on this phone unless you send it."
+                 : "\(count) things said, \(fixed) of them fixed afterwards. This list stays on your phone until you send it. Send it to Gazza by text or email so the app learns the words it gets wrong.")
+        }
+        .onAppear { count = VoiceLog.shared.entries.count; fixed = VoiceLog.shared.correctedCount }
+        .confirmationDialog("Clear the voice log?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Clear", role: .destructive) { VoiceLog.shared.clear(); count = 0; fixed = 0 }
+        }
     }
 }
