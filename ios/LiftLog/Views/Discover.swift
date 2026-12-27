@@ -4,12 +4,15 @@ import SwiftUI
 
 struct WelcomeView: View {
     let done: () -> Void
+    @Environment(LiftStore.self) private var store
     @State private var page = 0
     /// The 4th page asks about smart voice, only if it hasn't been answered yet.
     private let askAI = Assistant.consent.isEmpty
     private var last: Int { askAI ? 3 : 2 }
 
     var body: some View {
+        @Bindable var store = store
+        let kg = store.unit == .kg
         VStack(spacing: 0) {
             HStack {
                 Spacer()
@@ -18,19 +21,28 @@ struct WelcomeView: View {
             TabView(selection: $page) {
                 card(icon: "mic.circle.fill",
                      title: "Say your sets",
-                     text: "Tap the mic and talk: “bench press, 135 for 10.” GymTalk writes it down. No typing, no notebook.") {
-                    example("Bench press", "135 lb × 10", note: "✓ Saved")
+                     text: kg ? "Tap the mic and talk: “bench press, 60 for 10.” GymTalk writes it down. No typing, no notebook."
+                              : "Tap the mic and talk: “bench press, 135 for 10.” GymTalk writes it down. No typing, no notebook.") {
+                    VStack(spacing: 14) {
+                        example("Bench press", kg ? "60 kg × 10" : "135 lb × 10", note: "✓ Saved")
+                        // Asked up front, so every example and every logged set uses the right unit from day 1.
+                        VStack(spacing: 6) {
+                            Text("I lift in").font(.subheadline).foregroundStyle(.secondary)
+                            Picker("Units", selection: $store.unit) { Text("Pounds (lb)").tag(WeightUnit.lb); Text("Kilos (kg)").tag(WeightUnit.kg) }
+                                .pickerStyle(.segmented)
+                        }
+                    }
                 }
                 .tag(0)
                 card(icon: "arrow.up.right.circle.fill",
                      title: "Beat last time",
                      text: "GymTalk remembers every lift and shows you what to beat today. Add a rep or a little weight each time.") {
-                    example("Bench press", "Last time 135 lb × 10", note: "Today: try 135 × 11")
+                    example("Bench press", kg ? "Last time 60 kg × 10" : "Last time 135 lb × 10", note: kg ? "Today: try 60 × 11" : "Today: try 135 × 11")
                 }
                 .tag(1)
                 card(icon: "chart.line.uptrend.xyaxis.circle.fill",
                      title: "Watch yourself get stronger",
-                     text: "Trends, streaks, new bests and weekly reports fill in as you train. You'll see your first trend after your 2nd workout.") {
+                     text: "Trends, streaks, new bests and weekly reports fill in as you train. Your first trend shows once you've logged the same lift in 2 workouts.") {
                     SampleTrendChart()
                         .padding(14)
                         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
@@ -158,13 +170,18 @@ enum Milestones {
     }
 
     /// Milestones this workout reached for the first time. Marks them as shown and flags the Progress tab.
-    static func claim(for w: Workout, store: LiftStore, goal: Int) -> [Milestone] {
+    static func claim(for w: Workout, store: LiftStore, goal: Int, trendUnlocked: Bool = true) -> [Milestone] {
         guard !w.isLight else { return [] }
         var seen = shown
         var out: [Milestone] = []
         func reached(_ m: Milestone) -> Bool {
             switch m {
-            case .trend: return store.beat(w).n > 0
+            // Only when the Trend card can actually show this: a weighted lift (not cardio or bodyweight) in 2 regular workouts.
+            case .trend: return trendUnlocked && Set((w.entries ?? []).map(\.exercise)).contains { ex in
+                let reg = store.sessions(ex).filter { !$0.isLight }
+                guard reg.count > 1, let last = reg.last else { return false }
+                return !Progress.isCardio(last.entries) && LiftDetailView.metric(last.entries, cardio: false) > 0
+            }
             case .best: return store.bests().contains { $0.date >= w.start }
             case .streak: return store.streak(goal: goal) >= 1
             }

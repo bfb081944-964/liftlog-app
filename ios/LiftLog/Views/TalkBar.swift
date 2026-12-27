@@ -186,13 +186,16 @@ struct ReplyCard: View {
                 .accessibilityHint("Smart voice understands questions and fixes. It asks before turning on.")
             }
             if !reply.thinking {
+                // Each button is a full 44 pt tall so it's easy to hit with sweaty hands between sets.
                 HStack(spacing: 18) {
-                    if !reply.ops.isEmpty { Button("Undo") { assistant.undoReply() } }
-                    if !reply.heard.isEmpty { Button("Fix words") { assistant.fixReply() } }
-                    if !reply.upsell.isEmpty { Button("Unlock Pro") { pro.showPaywall = true } }
-                    Button("Recent") { showRecent = true }
+                    if !reply.ops.isEmpty { Button("Undo") { assistant.undoReply() }.frame(minHeight: 44) }
+                    if !reply.heard.isEmpty { Button("Fix words") { assistant.fixReply() }.frame(minHeight: 44) }
+                    if !reply.upsell.isEmpty { Button("Unlock Pro") { pro.showPaywall = true }.frame(minHeight: 44) }
+                    Button("Past answers") { showRecent = true }.frame(minHeight: 44)
                     Spacer()
-                    Button { assistant.dismiss() } label: { Image(systemName: "xmark").foregroundStyle(.secondary) }.accessibilityLabel("Close")
+                    Button { assistant.dismiss() } label: {
+                        Image(systemName: "xmark").foregroundStyle(.secondary).frame(width: 44, height: 44).contentShape(Rectangle())
+                    }.accessibilityLabel("Close")
                 }
                 .font(.subheadline.weight(.semibold))
             }
@@ -222,7 +225,7 @@ struct RecentView: View {
                 }
             }
             .overlay { if assistant.recent.isEmpty { ContentUnavailableView("Nothing yet", systemImage: "waveform") } }
-            .navigationTitle("Recent").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Past answers").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
         }
     }

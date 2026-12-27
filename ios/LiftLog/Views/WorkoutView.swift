@@ -26,6 +26,7 @@ struct MainTabs: View {
 
 struct WorkoutView: View {
     @Environment(LiftStore.self) private var store
+    @Environment(ProStore.self) private var pro
     @Environment(Assistant.self) private var assistant
     @Query(sort: \Workout.start) private var workouts: [Workout]
     @State private var editing: SetEntry?
@@ -181,7 +182,8 @@ struct WorkoutView: View {
         // Teach the whole loop in place until someone has a few workouts (HIG: teach in context, no intro screens).
         if done.count < 3 || showHow { howItWorks(hasHistory: !done.isEmpty) }
         // Apple's standard Siri tip, until dismissed: "Hey Siri, log a set in GymTalk".
-        SiriTipView(intent: TellLiftLogIntent(), isVisible: $showSiriTip).padding(.top, 4)
+        // Siri logging is a Pro feature after the trial, so don't advertise it to people who can't use it.
+        if siriAllowed { SiriTipView(intent: TellLiftLogIntent(), isVisible: $showSiriTip).padding(.top, 4) }
         if done.count >= 3 {
             // Experienced users can still find the steps again.
             Button(showHow ? "Hide what you can say" : "What can I say?") { withAnimation { showHow.toggle() } }
@@ -190,6 +192,8 @@ struct WorkoutView: View {
         }
         // No start button: saying the first set starts the workout and its timer.
     }
+
+    private var siriAllowed: Bool { pro.unlocked(finishedWorkouts: store.finishedWorkouts.count) }
 
     @ViewBuilder private func howItWorks(hasHistory: Bool) -> some View {
         let u = store.unit.rawValue
@@ -220,9 +224,11 @@ struct WorkoutView: View {
                 else if hasHistory { Task { await assistant.send(coachEx) } }
                 else { assistant.show("After a couple of workouts, I'll tell you how each lift is trending and what to aim for next.", heard: coachEx) }
             }
-            (Text("Hands busy? ").foregroundStyle(Color.okGreen).fontWeight(.semibold) + Text("Say “Hey Siri, log a set in GymTalk”. It answers out loud.").foregroundStyle(.secondary))
-                .font(.footnote)
-                .padding(.horizontal, 16).padding(.top, 2)
+            if siriAllowed {
+                (Text("Hands busy? ").foregroundStyle(Color.okGreen).fontWeight(.semibold) + Text("Say “Hey Siri, log a set in GymTalk”. It answers out loud.").foregroundStyle(.secondary))
+                    .font(.footnote)
+                    .padding(.horizontal, 16).padding(.top, 2)
+            }
             (Text("Then beat it: ").foregroundStyle(Color.okGreen).fontWeight(.semibold) + Text("add a rep, a little weight, or a bit more distance.").foregroundStyle(.secondary))
                 .font(.footnote)
                 .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 14)

@@ -39,7 +39,7 @@ struct HistoryView: View {
         let n = Set(w.sortedEntries.map(\.exercise)).count
         var s = "\(store.day(w.start)) · \(n) exercise\(n > 1 ? "s" : "")"
         if w.end != nil { s += " · " + w.minutesText }
-        if w.autoFinished { s += " · auto-finished" }
+        if w.autoFinished { s += " · ended automatically" }
         return s
     }
 
@@ -283,7 +283,7 @@ struct SummaryView: View {
         .sensoryFeedback(.success, trigger: cheer)
         .onAppear {
             cheer = true
-            if unlockedNow.isEmpty { unlockedNow = Milestones.claim(for: workout, store: store, goal: goal) }
+            if unlockedNow.isEmpty { unlockedNow = Milestones.claim(for: workout, store: store, goal: goal, trendUnlocked: pro.unlocked(finishedWorkouts: store.finishedWorkouts.count)) }
             // Ask for an App Store rating once, after the 3rd workout where you beat last time.
             if !ups.isEmpty {
                 beatWorkouts += 1

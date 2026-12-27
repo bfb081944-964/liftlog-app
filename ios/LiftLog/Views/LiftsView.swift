@@ -29,7 +29,7 @@ struct LiftsView: View {
                 NavigationLink { LiftDetailView(exercise: ex) } label: { LiftRow(exercise: ex) }
             }
         }
-        .searchable(text: $search, prompt: "Search")
+        .searchable(text: $search, prompt: "Search exercises")
         .overlay {
             if names.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
@@ -126,7 +126,7 @@ struct LiftDetailView: View {
             let unlocked = pro.unlocked(finishedWorkouts: store.finishedWorkouts.count)
             if reg.count == 1, !cardio {
                 Section(chartTitle) {
-                    SamplePreview(caption: "Your chart appears after your next session") { SampleTrendChart(title: exercise) }
+                    SamplePreview(caption: "Log \(exercise) once more to see your chart") { SampleTrendChart(plain: true) }
                 }
             }
             if reg.count > 1, !unlocked {
@@ -165,12 +165,12 @@ struct LiftDetailView: View {
                     ForEach(ProgressionStyle.allCases) { Text($0.label).tag(Optional($0)) }
                 }
             }
-            Section {
+            Section("Rename or merge") {
                 TextField("Same as another lift, or a new name", text: $mergeName)
                 Button("Save name") { store.merge(exercise, into: mergeName); dismiss() }.disabled(mergeName.trimmingCharacters(in: .whitespaces).isEmpty)
             } footer: { Text("Use this if two names are the same lift. History moves over and the old name is remembered.") }
             Section {
-                Button { Task { await assistant.send("What did I do on \(exercise) last time?") } } label: { Label("Ask about this lift", systemImage: "mic") }
+                Button { Task { await assistant.send("What did I do on \(exercise) last time?") } } label: { Label("What did I do last time?", systemImage: "bubble.left") }
             }
         }
         .navigationTitle(exercise)

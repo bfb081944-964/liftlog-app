@@ -84,7 +84,7 @@ struct GroupExercisesView: View {
                     }
                 }
             } header: {
-                Text(mine.isEmpty ? "" : "Tap one you've done to see your history")
+                Text(mine.isEmpty ? "Ideas to try" : "Tap one you've done to see your history. The rest are ideas to try.")
             } footer: {
                 Text(group == .cardio ? "To log it, say something like “treadmill, 20 minutes”."
                      : "To log one, say something like “\(list.first ?? "bench press"), 10 reps at 100”.")

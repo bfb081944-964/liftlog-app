@@ -69,8 +69,18 @@ struct GoalRing: View {
 private struct BestList: View {
     @Environment(LiftStore.self) private var store
     let bests: [LiftStore.Best]
+    var period = ""   // "7 days" etc. when the list is for a range
     var body: some View {
-        if bests.isEmpty {
+        let all = store.bests()
+        if bests.isEmpty, let last = all.first {
+            // They have bests, just none in this range: say so, never show example numbers.
+            CardBox {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("No new bests in the last \(period).").font(.subheadline)
+                    Text("Your latest: \(last.exercise) \(last.text), \(store.day(last.date)).").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        } else if bests.isEmpty {
             SamplePreview(caption: "Lift heavier or do more reps and your bests show here") { SampleBests() }
         } else {
             VStack(spacing: 0) {
@@ -158,6 +168,7 @@ struct DashboardSection: View {
         }
         HStack(alignment: .top, spacing: 12) {
             if st > 0 { Tile(value: plural(st, "week") + " 🔥", label: "in a row at your goal") }
+            else if !store.finishedWorkouts.isEmpty { Tile(value: "0 weeks", label: "Hit \(goal) workouts this week to start a streak") }
             else { SamplePreview(caption: "Hit your goal this week to start") { Tile(value: "3 weeks 🔥", label: "streak") } }
             if m30.beat.n > 0 {
                 Tile(value: "\(Int((100 * Double(m30.beat.b) / Double(m30.beat.n)).rounded()))%",
@@ -181,13 +192,26 @@ struct ReportSection: View {
         let from = Calendar.current.date(byAdding: .day, value: -(days - 1), to: Calendar.current.startOfDay(for: .now)) ?? .now
         let bests = store.bests().filter { $0.date >= from }
         let unlocked = pro.unlocked(finishedWorkouts: store.finishedWorkouts.count)
-        SectionLabel(text: "Report")
-        Picker("Range", selection: $days) { Text("7 days").tag(7); Text("30 days").tag(30); Text("Year").tag(365) }
-            .pickerStyle(.segmented)
+        let s = store.stats(from: from)
+        HStack {
+            SectionLabel(text: "Report")
+            Spacer()
+            // Shares the whole report below (numbers, where your sets went, new bests), so it sits on the heading.
+            if unlocked && s.workouts > 0 {
+                ShareLink(item: shareText(s, bests)) {
+                    Image(systemName: "square.and.arrow.up").font(.body.weight(.semibold)).foregroundStyle(Color.okGreen)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Share this report")
+            }
+        }
+        if unlocked {
+            Picker("Range", selection: $days) { Text("7 days").tag(7); Text("30 days").tag(30); Text("Year").tag(365) }
+                .pickerStyle(.segmented)
+        }
         if !unlocked {
             CardBox { ProTeaser(text: "Your report: workouts, sets, time, where your sets went, and how often you beat last time.") }
         } else {
-            let s = store.stats(from: from)
             let p = store.stats(from: from.addingTimeInterval(-Double(days) * 86400), to: from)
             Text(days == 365 ? from.formatted(.dateTime.month(.abbreviated).day().year()) + " – " + Date.now.formatted(.dateTime.month(.abbreviated).day().year())
                              : from.formatted(.dateTime.month(.abbreviated).day()) + " – " + Date.now.formatted(.dateTime.month(.abbreviated).day()))
@@ -198,13 +222,13 @@ struct ReportSection: View {
                 HStack(alignment: .top, spacing: 8) {
                     Tile(value: "\(s.workouts)", label: s.workouts == 1 ? "workout" : "workouts")
                     Tile(value: "\(s.sets)", label: "work sets")
-                    Tile(value: LiftStore.hm(s.time), label: "in the gym")
+                    Tile(value: LiftStore.hm(s.time), label: "training time")
                 }
                 let d = s.workouts - p.workouts
                 VStack(alignment: .leading, spacing: 2) {
                     if days > 7 { Text("About " + fmt((Double(s.workouts) / (Double(days) / 7) * 10).rounded() / 10) + " workouts a week.").foregroundStyle(.secondary) }
                     if p.workouts > 0 || d != 0 {
-                        Text(d > 0 ? "▲ \(d) vs the \(label) before" : d < 0 ? "▼ \(-d) vs the \(label) before" : "Same as the \(label) before")
+                        Text(d > 0 ? "▲ \(plural(d, "more workout")) than the \(label) before (\(p.workouts))" : d < 0 ? "\(plural(-d, "fewer workout")) than the \(label) before (\(p.workouts))" : "Same number of workouts as the \(label) before")
                             .fontWeight(d > 0 ? .semibold : .regular).foregroundStyle(d > 0 ? Color.okGreen : Color.secondary)
                     }
                 }
@@ -237,19 +261,14 @@ struct ReportSection: View {
                     SectionLabel(text: "Cardio")
                     CardBox { Text(plural(s.cardioSessions, "session") + " · " + Progress.cardioText(s.cardio, words: false)).font(.subheadline) }
                 }
-                ShareLink(item: shareText(s, bests)) {
-                    Label("Share this report", systemImage: "square.and.arrow.up").fontWeight(.semibold)
-                        .frame(maxWidth: .infinity).frame(height: 50)
-                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
-                }
             }
         }
-        SectionLabel(text: "New bests")
-        BestList(bests: Array((unlocked ? bests : store.bests()).prefix(unlocked ? 10 : 3)))
+        SectionLabel(text: unlocked ? "New bests · last \(label)" : "Your latest bests")
+        BestList(bests: Array((unlocked ? bests : store.bests()).prefix(unlocked ? 10 : 3)), period: label)
     }
 
     private func shareText(_ s: LiftStore.Stats, _ bests: [LiftStore.Best]) -> String {
-        var o = ["GymTalk, last \(label):", plural(s.workouts, "workout") + ", \(s.sets) work sets, " + LiftStore.hm(s.time) + " in the gym."]
+        var o = ["GymTalk, last \(label):", plural(s.workouts, "workout") + ", \(s.sets) work sets, " + LiftStore.hm(s.time) + " training time."]
         if s.beat.n > 0 { o.append("Beat last time on \(s.beat.b) of \(s.beat.n) exercises.") }
         if s.cardioSessions > 0 { o.append("Cardio: " + Progress.cardioText(s.cardio, words: false) + ".") }
         if !bests.isEmpty { o.append("New bests: " + bests.prefix(5).map { "\($0.exercise) \($0.text)" }.joined(separator: ", ") + ".") }
@@ -288,7 +307,7 @@ struct WeekGlance: View {
     }
 }
 
-/// During a workout: "Beat last time: 2 of 5 · 3 to go", with a bar.
+/// During a workout: "Beat last time on 2 of 5 exercises so far", with a bar.
 struct ToGoBar: View {
     @Environment(LiftStore.self) private var store
     let workout: Workout
@@ -300,7 +319,7 @@ struct ToGoBar: View {
                 if o.b == o.n {
                     Text("Beat last time on all \(o.n) 💪").fontWeight(.semibold).foregroundStyle(Color.okGreen)
                 } else {
-                    (Text("Beat last time: ") + Text("\(o.b) of \(o.n)").bold().foregroundColor(Color.okGreen) + Text(" · \(o.n - o.b) to go"))
+                    (Text("Beat last time on ") + Text("\(o.b) of \(o.n)").bold().foregroundColor(Color.okGreen) + Text(" exercises so far"))
                 }
                 ProgressView(value: Double(o.b), total: Double(o.n)).tint(.green)
             }
@@ -339,19 +358,24 @@ struct SamplePreview<C: View>: View {
 /// An example line chart (a bench press going up), used before someone has their own.
 struct SampleTrendChart: View {
     var title = "Bench press"
-    private let pts: [Double] = [135, 135, 140, 140, 145, 150]
+    var plain = false   // no lift name or ▲ figure: used on an exercise page, where those would look like the user's own numbers
+    @AppStorage("unit") private var unitRaw = "lb"
+    private var kg: Bool { unitRaw == "kg" }
+    private var pts: [Double] { kg ? [60, 60, 62.5, 62.5, 65, 67.5] : [135, 135, 140, 140, 145, 150] }
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title).font(.headline)
-                Spacer()
-                Text("▲ +15 lb").font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen)
+            if !plain {
+                HStack {
+                    Text(title).font(.headline)
+                    Spacer()
+                    Text(kg ? "▲ +7.5 kg" : "▲ +15 lb").font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen)
+                }
             }
             Chart(Array(pts.enumerated()), id: \.offset) { i, v in
-                LineMark(x: .value("Week", i), y: .value("lb", v)).foregroundStyle(Color.okGreen).interpolationMethod(.catmullRom)
-                PointMark(x: .value("Week", i), y: .value("lb", v)).foregroundStyle(Color.okGreen)
+                LineMark(x: .value("Week", i), y: .value("Weight", v)).foregroundStyle(Color.okGreen).interpolationMethod(.catmullRom)
+                PointMark(x: .value("Week", i), y: .value("Weight", v)).foregroundStyle(Color.okGreen)
             }
-            .chartYScale(domain: 125...155).chartXAxis(.hidden)
+            .chartYScale(domain: kg ? 55...70 : 125...155).chartXAxis(.hidden)
             .frame(height: 120)
         }
     }
@@ -370,61 +394,93 @@ struct SampleBests: View {
     }
 }
 
-/// On Overview: your lift with the most sessions as a small chart. Before you have one, an example.
+/// On Overview: one lift as a small chart. By default the lift with the most sessions; tap its name to pick another.
 struct TrendCard: View {
     @Environment(LiftStore.self) private var store
     @Environment(ProStore.self) private var pro
+    @AppStorage("trendLift") private var chosen = ""
     var body: some View {
         let _ = store.revision
-        let pick = topLift()
+        let options = charted()
+        let pick = options.first { $0.name == chosen } ?? topLift(options)
         SectionLabel(text: "Trend")
         if let pick {
             let ex = pick.name
             let reg = pick.sessions
+            let auto = pick.name != chosen
             if pro.unlocked(finishedWorkouts: store.finishedWorkouts.count) {
                 let unit = Progress.unit(reg.last!.entries)
                 let vals = reg.suffix(12).map { LiftDetailView.metric($0.entries, cardio: false, unit: unit) }
                 let change = (vals.last ?? 0) - (vals.first ?? 0)
-                NavigationLink { LiftDetailView(exercise: ex) } label: {
-                    CardBox {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text(ex).font(.headline).foregroundStyle(.primary).lineLimit(1)
-                                Spacer()
-                                if change > 0 { Text("▲ +" + fmt(change) + " " + unit.rawValue).font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen) }
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                CardBox {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            // The lift name is a menu: pick which lift this chart follows.
+                            Menu {
+                                Button { chosen = "" } label: { if auto { Label("Most-logged lift", systemImage: "checkmark") } else { Text("Most-logged lift") } }
+                                Divider()
+                                ForEach(options.map(\.name).sorted(), id: \.self) { n in
+                                    Button { chosen = n } label: { if !auto && n == ex { Label(n, systemImage: "checkmark") } else { Text(n) } }
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(ex).font(.headline).foregroundStyle(.primary).lineLimit(1)
+                                    Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                                }
+                                .frame(minHeight: 44).contentShape(Rectangle())
                             }
-                            Chart(Array(vals.enumerated()), id: \.offset) { i, v in
-                                LineMark(x: .value("Session", i), y: .value("Top set", v)).foregroundStyle(Color.okGreen)
-                                PointMark(x: .value("Session", i), y: .value("Top set", v)).foregroundStyle(Color.okGreen)
-                            }
-                            .chartYScale(domain: .automatic(includesZero: false)).chartXAxis(.hidden)
-                            .frame(height: 120)
-                            Text("Top work set, last \(vals.count) sessions").font(.caption).foregroundStyle(.secondary)
+                            .accessibilityLabel("Trend for \(ex). Change lift")
+                            Spacer()
+                            if change > 0 { Text("▲ +" + fmt(change) + " " + unit.rawValue).font(.subheadline.weight(.semibold)).foregroundStyle(Color.okGreen) }
                         }
+                        NavigationLink { LiftDetailView(exercise: ex) } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Chart(Array(vals.enumerated()), id: \.offset) { i, v in
+                                    LineMark(x: .value("Session", i), y: .value("Top set", v)).foregroundStyle(Color.okGreen)
+                                    PointMark(x: .value("Session", i), y: .value("Top set", v)).foregroundStyle(Color.okGreen)
+                                }
+                                .chartYScale(domain: .automatic(includesZero: false)).chartXAxis(.hidden)
+                                .frame(height: 120)
+                                HStack {
+                                    Text((auto ? "Your most-logged lift · " : "") + "heaviest work set (\(unit.rawValue)) · last \(vals.count) sessions · "
+                                         + (reg.suffix(12).first?.date.formatted(.dateTime.month(.abbreviated).day()) ?? "") + " – "
+                                         + (reg.last?.date.formatted(.dateTime.month(.abbreviated).day()) ?? ""))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
-                .buttonStyle(.plain)
             } else {
                 CardBox { ProTeaser(text: "See your \(ex) trend chart.") }
             }
         } else {
-            SamplePreview(caption: "Your first trend appears after your 2nd workout") { CardBox { SampleTrendChart() } }
+            SamplePreview(caption: "Log the same lift in 2 workouts to see your first trend") { CardBox { SampleTrendChart() } }
         }
     }
 
-    /// The weights lift with the most regular sessions (newest wins a tie), if any has at least 2.
-    private func topLift() -> (name: String, sessions: [LiftStore.Session])? {
-        var best: (name: String, sessions: [LiftStore.Session])? = nil
-        for ex in store.knownNames {
+    /// Weights lifts with at least 2 regular sessions and a weight to chart.
+    private func charted() -> [(name: String, sessions: [LiftStore.Session])] {
+        store.knownNames.compactMap { ex in
             let reg: [LiftStore.Session] = store.sessions(ex).filter { !$0.isLight }
             guard reg.count > 1, let last = reg.last, !Progress.isCardio(last.entries),
-                  LiftDetailView.metric(last.entries, cardio: false) > 0 else { continue }   // skip bodyweight-only lifts (a flat line at 0)
+                  LiftDetailView.metric(last.entries, cardio: false) > 0 else { return nil }   // skip bodyweight-only lifts (a flat line at 0)
+            return (ex, reg)
+        }
+    }
+
+    /// The lift with the most regular sessions (newest wins a tie).
+    private func topLift(_ options: [(name: String, sessions: [LiftStore.Session])]) -> (name: String, sessions: [LiftStore.Session])? {
+        var best: (name: String, sessions: [LiftStore.Session])? = nil
+        for o in options {
             if let b = best {
-                let newer = last.date > (b.sessions.last?.date ?? .distantPast)
-                if reg.count > b.sessions.count || (reg.count == b.sessions.count && newer) { best = (ex, reg) }
+                let newer = (o.sessions.last?.date ?? .distantPast) > (b.sessions.last?.date ?? .distantPast)
+                if o.sessions.count > b.sessions.count || (o.sessions.count == b.sessions.count && newer) { best = o }
             } else {
-                best = (ex, reg)
+                best = o
             }
         }
         return best

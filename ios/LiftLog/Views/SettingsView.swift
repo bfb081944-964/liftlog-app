@@ -69,7 +69,7 @@ struct SettingsView: View {
                         Text("1. Open the Shortcuts app, tap +.\n2. Add “Dictate Text”, then GymTalk’s “Log a set”, then “Speak Text”.\n3. In Log a set, set “What did you do?” to Dictated Text.\n4. Settings → Accessibility → Touch → Back Tap → Double Tap → your shortcut.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
-                } header: { Text("Siri and Back Tap") }
+                } header: { Text(pro.unlocked(finishedWorkouts: store.finishedWorkouts.count) ? "Siri and Back Tap" : "Siri and Back Tap · Pro") }
                 Section("GymTalk Pro") {
                     if ProStore.isTestBuild && !pro.purchased { Label("Test build: Pro features are on", systemImage: "hammer.fill").foregroundStyle(Color.okGreen) }
                     else if pro.isPro {
@@ -85,7 +85,7 @@ struct SettingsView: View {
                             Text("Free plan: logging and your whole history. \(pro.aiTurnsLeft) of \(ProStore.freeAITurnsPerDay) smart logs left today; a workout in progress is never cut off.").foregroundStyle(.secondary)
                         }
                     }
-                    Button("Restore purchase") { Task { await pro.restore() } }
+                    if !pro.isPro { Button("Restore purchase") { Task { await pro.restore() } } }
                     if let m = pro.message { Text(m).foregroundStyle(.secondary) }
                 }
                 Section("Sync") {
