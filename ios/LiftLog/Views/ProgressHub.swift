@@ -434,9 +434,7 @@ struct TrendCard: View {
                                 .chartYScale(domain: .automatic(includesZero: false)).chartXAxis(.hidden)
                                 .frame(height: 120)
                                 HStack {
-                                    Text((auto ? "Your most-logged lift · " : "") + "heaviest work set (\(unit.rawValue)) · last \(vals.count) sessions · "
-                                         + (reg.suffix(12).first?.date.formatted(.dateTime.month(.abbreviated).day()) ?? "") + " – "
-                                         + (reg.last?.date.formatted(.dateTime.month(.abbreviated).day()) ?? ""))
+                                    Text(caption(auto: auto, unit: unit, sessions: Array(reg.suffix(12))))
                                         .font(.caption).foregroundStyle(.secondary)
                                     Spacer()
                                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
@@ -452,6 +450,16 @@ struct TrendCard: View {
         } else {
             SamplePreview(caption: "Log the same lift in 2 workouts to see your first trend") { CardBox { SampleTrendChart() } }
         }
+    }
+
+    /// "Your most-logged lift · heaviest work set (lb) · last 3 sessions · Dec 14 – Dec 22". Built here: inline it's too slow for the compiler.
+    private func caption(auto: Bool, unit: WeightUnit, sessions: [LiftStore.Session]) -> String {
+        let style = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        let first: String = sessions.first?.date.formatted(style) ?? ""
+        let last: String = sessions.last?.date.formatted(style) ?? ""
+        let lead: String = auto ? "Your most-logged lift · " : ""
+        let mid: String = "heaviest work set (" + unit.rawValue + ") · last \(sessions.count) sessions · "
+        return lead + mid + first + " – " + last
     }
 
     /// Weights lifts with at least 2 regular sessions and a weight to chart.
