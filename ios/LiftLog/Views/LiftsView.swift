@@ -111,17 +111,17 @@ struct LiftDetailView: View {
             let c = Progress.cardio(es, in: distUnit)
             return distUnit != nil ? c.dist : c.min
         }
-        let best = ss.map { metric($0.entries) }.max() ?? 0
-        let bestUnit = cardio ? (distUnit ?? "min") : (ss.last.map { Progress.unit($0.entries).rawValue } ?? "")
-        let chartTitle = cardio ? (bestUnit == "min" ? "Minutes" : "Distance (\(bestUnit))") : "Heaviest work set (\(bestUnit))"
+        let best: Double = ss.map { metric($0.entries) }.max() ?? 0
+        let bestUnit: String = cardio ? (distUnit ?? "min") : (ss.last.map { Progress.unit($0.entries).rawValue } ?? "")
+        let chartTitle: String = Self.chartTitle(cardio: cardio, unit: bestUnit)
         // Same best as the New bests list: the top regular (not light-day) session, shown as "150 lb × 6".
-        let bestSession = reg.max { metric($0.entries) < metric($1.entries) }
-        let bestText = bestSession.map { Progress.beatText($0.entries) } ?? ""
+        let bestSession: LiftStore.Session? = reg.max { metric($0.entries) < metric($1.entries) }
+        let bestValue: String = Self.bestValue(best: best, unit: bestUnit, text: bestSession.map { Progress.beatText($0.entries) } ?? "")
         let t = store.target(exercise, skip: store.active)
         List {
             Section {
                 HStack {
-                    stat("Best", best > 0 && !bestText.isEmpty ? bestText : (best > 0 ? fmt(best) + " " + bestUnit : "BW"))
+                    stat("Best", bestValue)
                     stat("Sessions", "\(ss.count)")
                     stat("Group", store.group(exercise).title)
                 }
@@ -177,6 +177,16 @@ struct LiftDetailView: View {
             }
         }
         .navigationTitle(exercise)
+    }
+
+    // Built outside body: inline, these made the screen too slow for the compiler to check.
+    static func chartTitle(cardio: Bool, unit: String) -> String {
+        if !cardio { return "Heaviest work set (" + unit + ")" }
+        return unit == "min" ? "Minutes" : "Distance (" + unit + ")"
+    }
+    static func bestValue(best: Double, unit: String, text: String) -> String {
+        if best <= 0 { return "BW" }
+        return text.isEmpty ? fmt(best) + " " + unit : text
     }
 
     private func stat(_ label: String, _ value: String) -> some View {

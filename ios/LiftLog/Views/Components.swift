@@ -97,7 +97,8 @@ struct BeatLine: View {
             Text("▲ \(up) vs last time. You beat it 💪").font(.body.weight(.bold)).foregroundStyle(Color.okGreen)
         } else if let r = t.regular {
             VStack(alignment: .leading, spacing: 2) {
-                (Text("To beat: ").bold().foregroundColor(Color.okGreen) + Text(Progress.beatText(r.entries)) + Text(" · last full workout, \(store.day(r.date))").foregroundColor(.secondary))
+                let when: String = " · last full workout, " + store.day(r.date)
+                (Text("To beat: ").bold().foregroundColor(Color.okGreen) + Text(Progress.beatText(r.entries)) + Text(when).foregroundColor(.secondary))
                 if !t.text.isEmpty { Text(t.text).font(.caption).foregroundStyle(.secondary) }
             }
         }

@@ -227,7 +227,7 @@ struct ReportSection: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if days > 7 { Text("About " + fmt((Double(s.workouts) / (Double(days) / 7) * 10).rounded() / 10) + " training days a week.").foregroundStyle(.secondary) }
                     if p.workouts > 0 || d != 0 {
-                        Text(d > 0 ? "▲ \(plural(d, "more training day")) than the \(label) before (\(p.workouts))" : d < 0 ? "\(plural(-d, "fewer training day")) than the \(label) before (\(p.workouts))" : "Same number of training days as the \(label) before")
+                        Text(Self.changeText(d, before: p.workouts, label: label))
                             .fontWeight(d > 0 ? .semibold : .regular).foregroundStyle(d > 0 ? Color.okGreen : Color.secondary)
                     }
                 }
@@ -257,6 +257,12 @@ struct ReportSection: View {
         }
         SectionLabel(text: unlocked ? "New bests · last \(label)" : "Your latest bests")
         BestList(bests: Array((unlocked ? bests : store.bests()).prefix(unlocked ? 10 : 3)), period: label)
+    }
+
+    static func changeText(_ d: Int, before: Int, label: String) -> String {
+        if d > 0 { return "▲ " + plural(d, "more training day") + " than the " + label + " before (\(before))" }
+        if d < 0 { return plural(-d, "fewer training day") + " than the " + label + " before (\(before))" }
+        return "Same number of training days as the " + label + " before"
     }
 
     private func shareText(_ s: LiftStore.Stats, _ bests: [LiftStore.Best]) -> String {
