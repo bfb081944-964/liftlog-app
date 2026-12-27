@@ -141,10 +141,10 @@ struct LiftDetailView: View {
                     ForEach(ProgressionStyle.allCases) { Text($0.label).tag(Optional($0)) }
                 }
             }
-            Section("Rename or merge") {
+            Section {
                 TextField("Same as another lift, or a new name", text: $mergeName)
                 Button("Save name") { store.merge(exercise, into: mergeName); dismiss() }.disabled(mergeName.trimmingCharacters(in: .whitespaces).isEmpty)
-            } footer: { Text("Use this if two names are the same lift. History moves over and the old name is remembered.") }
+            } header: { Text("Rename or merge") } footer: { Text("Use this if two names are the same exercise. History moves over and the old name is remembered.") }
             Section {
                 Button { Task { await assistant.send("What did I do on \(exercise) last time?") } } label: { Label("What did I do last time?", systemImage: "bubble.left") }
             }
