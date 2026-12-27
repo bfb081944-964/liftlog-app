@@ -62,8 +62,10 @@ extension LiftStore {
 
     /// Weeks in a row at the weekly goal. This week counts once the goal is hit.
     func streak(goal: Int) -> Int {
-        var count: [Date: Int] = [:]
-        for w in loggedWorkouts() { count[Self.weekStart(w.start), default: 0] += 1 }
+        // Training days, so a morning run and an evening lift count as one day, the same as History.
+        var days: [Date: Set<Date>] = [:]
+        for w in loggedWorkouts() { days[Self.weekStart(w.start), default: []].insert(Calendar.current.startOfDay(for: w.start)) }
+        let count = days.mapValues(\.count)
         var wk = Self.weekStart(.now), n = 0
         func prev(_ d: Date) -> Date { Self.weekStart(d.addingTimeInterval(-3600)) }
         if (count[wk] ?? 0) < goal { wk = prev(wk) }
@@ -74,6 +76,7 @@ extension LiftStore {
     struct GroupCount: Identifiable { let group: MuscleGroup; let sets: Int; var id: String { group.rawValue } }
 
     struct Stats {
+        /// Training days (not sessions): two workouts on one day count once, everywhere in the app.
         var workouts = 0, sets = 0, cardioSessions = 0
         var groups: [GroupCount] = []
         var cardio = Progress.Cardio(min: 0, dist: 0, unit: "km")
@@ -84,7 +87,7 @@ extension LiftStore {
     func stats(from: Date, to: Date = .now.addingTimeInterval(1)) -> Stats {
         var s = Stats()
         let ws = loggedWorkouts().filter { $0.start >= from && $0.start < to }
-        s.workouts = ws.count
+        s.workouts = Set(ws.map { Calendar.current.startOfDay(for: $0.start) }).count
         var g: [MuscleGroup: Int] = [:]
         var all: [SetEntry] = []
         for w in ws {
@@ -97,7 +100,8 @@ extension LiftStore {
             }
             if es.contains(where: { $0.isCardio }) { s.cardioSessions += 1 }
             let b = beat(w); s.beat.n += b.n; s.beat.b += b.b
-            s.time += w.duration
+            // Workouts logged in one go after the fact have no real time, so they don't add to training time.
+            if !w.isQuickLog { s.time += w.duration }
         }
         s.groups = g.sorted { $0.value > $1.value }.map { GroupCount(group: $0.key, sets: $0.value) }
         s.sets = g.values.reduce(0, +)
