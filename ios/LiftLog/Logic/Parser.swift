@@ -76,8 +76,19 @@ enum OfflineParser {
     /// Fixes how speech-to-text writes gym numbers, before anything else reads them:
     /// "1:35" → 135 (dictation writes "one thirty five" as a time), "1 35 for 8" → 135 for 8,
     /// "2,000 meters" → 2000, "62,5 kg" → 62.5 kg, "50s" / "30's" → 50 / 30, "fly's" → flys, curly ’ → '.
+    /// Gym words the iPhone often mishears in a noisy gym ("10 wraps walnut set" = "10 reps warm up set").
+    /// Applied to everything said, before logging, the smart voice and the warm-up check.
+    static func fixHeard(_ raw: String) -> String {
+        var t = raw
+        // "10 wraps", "8 raps", "12 reaps", "10 rips" right after a number are reps.
+        t = RX.replace("(?i)\\b(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\\s+(?:wraps?|raps?|reaps?|rips|wreps?|ribs|rafts?)\\b", in: t, with: "$1 reps")
+        // "walnut set", "worm up", "warm out", "war mup" are a warm-up.
+        t = RX.replace("(?i)\\b(?:walnuts?|wall ?nuts?|worm ?ups?|warm ?outs?|war mup|warmup)\\b", in: t, with: "warm up")
+        return t
+    }
+
     static func normalize(_ raw: String) -> String {
-        var t = raw.replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: "\u{2018}", with: "'")
+        var t = fixHeard(raw).replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: "\u{2018}", with: "'")
         // "1:35 for 8" is 135. A bare "1:30" is left alone: it may be a time (plank, treadmill).
         t = RX.replace("\\b([1-9]):([0-5]\\d)\\b(?=\\s*(?:for|x|by|lbs?|pounds?|kgs?|kilos?)\\b)", in: t, with: "$1$2")
         // Any other clock time is a duration in minutes: "plank 1:30" = 1.5 min, "run 5k 25:30", "bike 1:15:00" = 75 min.
