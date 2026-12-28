@@ -1431,7 +1431,8 @@
 "group": "legs",
 "aliases": [
 "prowler push",
-"sled"
+"sled",
+"prowler"
 ]
 },
 {
@@ -1685,17 +1686,51 @@
 "group": "other",
 "aliases": [
 "bike",
-"cycling",
 "spin bike",
-"assault bike",
-"air bike"
+"spin",
+"spin class",
+"exercise bike",
+"upright bike",
+"recumbent bike",
+"peloton"
+]
+},
+{
+"name": "Assault bike",
+"group": "other",
+"aliases": [
+"air bike",
+"airdyne",
+"echo bike",
+"fan bike",
+"airbike"
+]
+},
+{
+"name": "Cycling",
+"group": "other",
+"aliases": [
+"outdoor bike",
+"road bike",
+"bike ride",
+"outdoor cycling",
+"biking"
 ]
 },
 {
 "name": "Elliptical",
 "group": "other",
 "aliases": [
-"cross trainer"
+"cross trainer",
+"elliptical trainer",
+"elliptical machine"
+]
+},
+{
+"name": "Arc trainer",
+"group": "other",
+"aliases": [
+"arc"
 ]
 },
 {
@@ -1704,7 +1739,61 @@
 "aliases": [
 "stairmaster",
 "stair master",
-"stairs"
+"stairs",
+"stepmill",
+"step mill",
+"stepper",
+"stair machine"
+]
+},
+{
+"name": "Incline walk",
+"group": "other",
+"aliases": [
+"incline treadmill walk",
+"treadmill walk",
+"incline walking",
+"12 3 30",
+"twelve three thirty"
+]
+},
+{
+"name": "Walking",
+"group": "other",
+"aliases": [
+"walk",
+"outdoor walk",
+"brisk walk"
+]
+},
+{
+"name": "Outdoor run",
+"group": "other",
+"aliases": [
+"outdoor running",
+"road run",
+"trail run",
+"5k run",
+"10k run"
+]
+},
+{
+"name": "Ski erg",
+"group": "other",
+"aliases": [
+"skierg",
+"ski machine",
+"ski erg machine"
+]
+},
+{
+"name": "Swimming",
+"group": "other",
+"aliases": [
+"swim",
+"laps",
+"pool laps",
+"swimming laps"
 ]
 },
 {
@@ -1712,7 +1801,16 @@
 "group": "other",
 "aliases": [
 "skipping",
-"skipping rope"
+"skipping rope",
+"jumping rope"
+]
+},
+{
+"name": "Sled pull",
+"group": "legs",
+"aliases": [
+"sled drag",
+"sled pulls"
 ]
 }
 ]
