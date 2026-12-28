@@ -12,6 +12,7 @@ struct EditSetSheet: View {
     @State private var reps = 0
     @State private var sets = 1
     @State private var warmup = false
+    @State private var startedWarmup: Bool?   // what it was when the sheet opened, so Cancel can put it back
     @State private var minutes: Double = 0
     @State private var distance: Double = 0
 
@@ -40,6 +41,14 @@ struct EditSetSheet: View {
                 }
                 .pickerStyle(.segmented)
                 .listRowBackground(Color.clear)
+                // Takes effect the moment it's tapped (no need to find Save): people expect a switch to just switch.
+                .onChange(of: warmup) { _, now in
+                    guard startedWarmup != nil, entry.isWarmup != now else { return }
+                    store.beginTurn()
+                    let r = store.edit(entry.id, isWarmup: now)
+                    let ops = store.endTurn()
+                    if let r { assistant.show("✓ \(r.exercise): \(r.before) → \(r.after)", ops: ops) }
+                }
                 Section {
                     // Tap the number to type it (135 → 225 in one go), or nudge it with − / +.
                     typedStepper("Weight (\(entry.unit.rawValue))", field: TextField("–", value: $weight, format: .number).keyboardType(.decimalPad),
@@ -65,6 +74,9 @@ struct EditSetSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
                         if isNew { store.beginTurn(); _ = store.delete(entry.id); _ = store.endTurn(); store.clearUndo() }
+                        else if let was = startedWarmup, entry.isWarmup != was {
+                            store.beginTurn(); _ = store.edit(entry.id, isWarmup: was); _ = store.endTurn(); assistant.dismiss()
+                        }
                         dismiss()
                     }
                 }
@@ -72,7 +84,8 @@ struct EditSetSheet: View {
             }
             .onAppear {
                 UserDefaults.standard.set(true, forKey: "editedASet")   // they've found it: stop showing the hint
-                weight = entry.weight ?? 0; reps = entry.reps ?? 0; sets = entry.setCount; warmup = entry.isWarmup
+                weight = entry.weight ?? 0; reps = entry.reps ?? 0; sets = entry.setCount
+                if startedWarmup == nil { warmup = entry.isWarmup; startedWarmup = entry.isWarmup }
                 minutes = entry.minutes ?? 0; distance = entry.distance ?? 0
             }
         }
