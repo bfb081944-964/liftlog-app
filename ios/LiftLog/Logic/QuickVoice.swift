@@ -47,7 +47,8 @@ extension LiftStore {
         } else {
             return nil
         }
-        var it = LoggedItem(exercise: e.exercise, isWarmup: e.isWarmup, sets: 1, reps: reps, weight: e.weight, unit: e.unit)
+        // A work set unless they say "warm-up": "another one" after a warm-up is usually the first work set.
+        var it = LoggedItem(exercise: e.exercise, isWarmup: false, sets: 1, reps: reps, weight: e.weight, unit: e.unit)
         it.exactName = true
         it.minutes = e.minutes; it.distance = e.distance; it.distanceUnit = e.distanceUnit
         _ = add([it], raw: text)

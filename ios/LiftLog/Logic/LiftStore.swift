@@ -597,7 +597,7 @@ final class LiftStore {
         // "another one", "one more", "same again": repeat the last set.
         if RX.test("^\\s*(another( one| set)?|one more( set)?|same (again|as before|set)|again|repeat( that)?|do it again)\\s*[.!]?\\s*$", low) {
             guard let e = lastSetNow else { return "Which exercise? Say it with the set, like “bench press, 10 reps at 135”." }
-            var it = LoggedItem(exercise: e.exercise, isWarmup: e.isWarmup, sets: 1, reps: e.reps, weight: e.weight, unit: e.unit)
+            var it = LoggedItem(exercise: e.exercise, isWarmup: false, sets: 1, reps: e.reps, weight: e.weight, unit: e.unit)
             it.exactName = true; it.minutes = e.minutes; it.distance = e.distance; it.distanceUnit = e.distanceUnit
             _ = add([it], raw: text)
             guard let n = lastTouched.flatMap({ entry($0) }) else { return "Saved." }
