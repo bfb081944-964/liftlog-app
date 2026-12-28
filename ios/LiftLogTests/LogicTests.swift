@@ -101,6 +101,9 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(OfflineParser.normalize("hammer curls 30’s for 10"), "hammer curls 30 for 10")
         XCTAssertEqual(OfflineParser.normalize("Treadmill 1:30 minutes"), "Treadmill 1.5 minutes")
         XCTAssertEqual(OfflineParser.normalize("plank 1:30"), "plank 1.5 minutes")
+        XCTAssertEqual(OfflineParser.fixHeard("Squat 95 pounds 10 wraps walnut set"), "Squat 95 pounds 10 reps warm up set")
+        XCTAssertEqual(OfflineParser.fixHeard("curls 30 for eight raps"), "curls 30 for eight reps")
+        XCTAssertEqual(OfflineParser.fixHeard("bench wraps"), "bench wraps")   // no number before it: left alone
         XCTAssertEqual(OfflineParser.normalize("bike 1:15:00"), "bike 75 minutes")
         XCTAssertEqual(OfflineParser.normalize("curls 2 30s for 10"), "curls 2 30 for 10")
         XCTAssertEqual(OfflineParser.normalize("bench 62,5 for 8"), "bench 62.5 for 8")
