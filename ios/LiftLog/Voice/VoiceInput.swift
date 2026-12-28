@@ -96,7 +96,7 @@ final class VoiceInput {
             try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker, .allowBluetoothA2DP])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
 
-            let base = ["warm-up", "warm-up sets", "work sets", "sets", "reps", "pounds", "kilos", "light day", "undo",
+            let base = ["warm-up", "warm-up set", "warm-up sets", "work sets", "sets", "reps", "pounds", "kilos", "light day", "undo",
                         "bench press", "seated cable row", "cable row", "lat pulldown", "deadlift", "squat", "leg press",
                         "tricep pushdown", "tricep extension", "bicep curls", "hammer curls", "lateral raises", "shoulder press",
                         "incline dumbbell press", "Romanian deadlift", "face pulls", "pull-ups", "chin-ups", "dumbbell row"]
