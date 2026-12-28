@@ -23,7 +23,11 @@ final class ModernDictation {
 
     private static func makeTranscriber(_ locale: Locale) -> DictationTranscriber {
         let preset = DictationTranscriber.Preset.progressiveLongDictation
-        return DictationTranscriber(locale: locale, contentHints: preset.contentHints,
+        // Our gym speech model, once it's built on this phone: sets, reps, warm-ups, every library exercise, cardio.
+        let hints: Set<DictationTranscriber.ContentHint> = GymLanguageModel.isReady(locale)
+            ? preset.contentHints.union([.customizedLanguage(modelConfiguration: GymLanguageModel.configuration(locale))])
+            : preset.contentHints
+        return DictationTranscriber(locale: locale, contentHints: hints,
                                     transcriptionOptions: preset.transcriptionOptions,
                                     reportingOptions: preset.reportingOptions,
                                     attributeOptions: preset.attributeOptions)
@@ -37,6 +41,8 @@ final class ModernDictation {
             if let req = try? await AssetInventory.assetInstallationRequest(supporting: [tr]) {
                 try? await req.downloadAndInstall()
             }
+            // Then build the gym speech model (once per version); used from the next listen on.
+            await GymLanguageModel.prepare(loc)
         }
     }
 
