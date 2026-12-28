@@ -82,6 +82,10 @@ enum OfflineParser {
         var t = raw
         // "10 wraps", "8 raps", "12 reaps", "10 rips" right after a number are reps.
         t = RX.replace("(?i)\\b(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\\s+(?:wraps?|raps?|reaps?|rips|wreps?|ribs|rafts?)\\b", in: t, with: "$1 reps")
+        // "3 sex of 10", "4 sects" are sets; "135 pounce" is pounds; "60 kilo's" is kilos.
+        t = RX.replace("(?i)\\b(\\d+|one|two|three|four|five|six)\\s+(?:sex|sects|setts|sits)\\b", in: t, with: "$1 sets")
+        t = RX.replace("(?i)\\b(\\d+)\\s+(?:pounce|pounts|pound's|pins)\\b", in: t, with: "$1 pounds")
+        t = RX.replace("(?i)\\b(\\d+)\\s+(?:kilo's|keylows|kilowatts)\\b", in: t, with: "$1 kilos")
         // "walnut set", "worm up", "warm out", "war mup" are a warm-up.
         t = RX.replace("(?i)\\b(?:walnuts?|wall ?nuts?|worm ?ups?|warm ?outs?|war mup|warmup)\\b", in: t, with: "warm up")
         return t

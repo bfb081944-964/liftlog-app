@@ -145,7 +145,9 @@ enum Exercises {
         return known.first { let nk = key($0); return nk.contains(k) || k.contains(nk) }
     }
 
-    static let cardioLibrary: Set<String> = ["Rowing machine", "Treadmill", "Stationary bike", "Elliptical", "Stair climber", "Jump rope"]
+    static let cardioLibrary: Set<String> = ["Rowing machine", "Treadmill", "Stationary bike", "Assault bike", "Cycling", "Elliptical",
+                                             "Arc trainer", "Stair climber", "Incline walk", "Walking", "Outdoor run", "Ski erg",
+                                             "Swimming", "Jump rope"]
     static let cardioWords = "\\b(bike|biking|cycl\\w*|spin|treadmill|run|running|jog\\w*|walk\\w*|rower|rowing machine|elliptical|stair\\w*|stepper|ski ?erg|cardio|swim\\w*|jump rope)\\b"
 
     static func defaultGroup(for name: String) -> MuscleGroup {
