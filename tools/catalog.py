@@ -156,7 +156,7 @@ C = [
     ("Leg press calf raises", "legs", ["calf press", "leg press calf raise", "calf press on leg press"]),
     ("Smith machine calf raises", "legs", ["smith calf raise"]),
     ("Kettlebell swing", "legs", ["kettlebell swings", "kb swing", "swings"]),
-    ("Sled push", "legs", ["prowler push", "sled"]),
+    ("Sled push", "legs", ["prowler push", "sled", "prowler"]),
     ("Box jumps", "legs", ["box jump"]),
     # ---------------- CORE ----------------
     ("Plank", "core", ["planks", "front plank"]),
@@ -189,10 +189,19 @@ C = [
     ("Battle ropes", "other", ["battle rope", "ropes"]),
     ("Rowing machine", "other", ["rower", "erg", "rowing", "row erg"]),
     ("Treadmill", "other", ["running", "run", "jog", "treadmill run"]),
-    ("Stationary bike", "other", ["bike", "cycling", "spin bike", "assault bike", "air bike"]),
-    ("Elliptical", "other", ["cross trainer"]),
-    ("Stair climber", "other", ["stairmaster", "stair master", "stairs"]),
-    ("Jump rope", "other", ["skipping", "skipping rope"]),
+    ("Stationary bike", "other", ["bike", "spin bike", "spin", "spin class", "exercise bike", "upright bike", "recumbent bike", "peloton"]),
+    ("Assault bike", "other", ["air bike", "airdyne", "echo bike", "fan bike", "airbike"]),
+    ("Cycling", "other", ["outdoor bike", "road bike", "bike ride", "outdoor cycling", "biking"]),
+    ("Elliptical", "other", ["cross trainer", "elliptical trainer", "elliptical machine"]),
+    ("Arc trainer", "other", ["arc"]),
+    ("Stair climber", "other", ["stairmaster", "stair master", "stairs", "stepmill", "step mill", "stepper", "stair machine"]),
+    ("Incline walk", "other", ["incline treadmill walk", "treadmill walk", "incline walking", "12 3 30", "twelve three thirty"]),
+    ("Walking", "other", ["walk", "outdoor walk", "brisk walk"]),
+    ("Outdoor run", "other", ["outdoor running", "road run", "trail run", "5k run", "10k run"]),
+    ("Ski erg", "other", ["skierg", "ski machine", "ski erg machine"]),
+    ("Swimming", "other", ["swim", "laps", "pool laps", "swimming laps"]),
+    ("Jump rope", "other", ["skipping", "skipping rope", "jumping rope"]),
+    ("Sled pull", "legs", ["sled drag", "sled pulls"]),
 ]
 
 WORDMAP = {
