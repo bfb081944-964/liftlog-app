@@ -80,7 +80,9 @@ final class Assistant {
     func show(_ text: String, ops: [LiftStore.Op] = [], heard: String = "") { reply = Reply(heard: heard, text: text, ops: ops) }
 
     func send(_ raw: String, speak force: Bool = false, quiet: Bool = false) async {
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let heardRaw = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Fix common mishearings ("10 wraps walnut set") before anything reads it; the voice log keeps what was heard.
+        let text = OfflineParser.fixHeard(heardRaw)
         guard !text.isEmpty, !busy else { return }
         // Ask once before anything is sent to the AI. Siri (quiet) can't show the question, so it uses simple mode until then.
         busy = true
@@ -169,7 +171,7 @@ final class Assistant {
         reply = Reply(heard: text, text: answer, ops: ops, upsell: upsell, win: win, offerSmart: offerSmart)
         let logged = added.compactMap { store.entry($0) }
         // Not while previewing as a new user: that copy is thrown away.
-        if store.keySuffix.isEmpty { VoiceLog.shared.add(heard: text, route: route, reply: answer, setIDs: added,
+        if store.keySuffix.isEmpty { VoiceLog.shared.add(heard: heardRaw, route: route, reply: answer, setIDs: added,
                             saved: logged.map { $0.exercise + " " + ($0.isWarmup ? "warm-up " : "") + LiftStore.setText($0) }) }
         if !added.isEmpty { savedCount += 1 }
         if !quiet { Speaker.shared.say(win.isEmpty ? answer : answer + "\n" + win, force: force) }
