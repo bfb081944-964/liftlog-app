@@ -27,8 +27,21 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         guard force || m == .always || (m == .headphones && Self.headphonesConnected) else { return }
         let line = Self.speakable(text)
         guard !line.isEmpty else { return }
-        // Never switch the audio over while the mic is listening.
-        guard !VoiceInput.micActive else { return }
+        // Never switch the audio over while the mic is listening. An instant reply can arrive a moment before
+        // the mic has fully let go: wait for it (up to ~2 s) instead of silently saying nothing.
+        if VoiceInput.micActive {
+            Task { @MainActor in
+                for _ in 0..<10 {
+                    try? await Task.sleep(nanoseconds: 200_000_000)
+                    if !VoiceInput.micActive { self.speakNow(line); return }
+                }
+            }
+            return
+        }
+        speakNow(line)
+    }
+
+    private func speakNow(_ line: String) {
         let s = AVAudioSession.sharedInstance()
         try? s.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? s.setActive(true)
