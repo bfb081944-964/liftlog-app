@@ -142,6 +142,12 @@ final class Assistant {
         store.focus = nil   // "Fix by voice" applies to one thing said, then normal logging resumes
         // Celebrate beating last time, worked out on the phone so it never depends on the model's wording.
         let added = ops.compactMap { op -> UUID? in if case .added(let id) = op { return id } else { return nil } }
+        // A set is a warm-up only when they say so. Never carried over from an earlier set or guessed by the AI.
+        if !RX.test("warm", text.lowercased()) {
+            var fixed = false
+            for e in added.compactMap({ store.entry($0) }) where e.isWarmup { e.isWarmup = false; fixed = true }
+            if fixed { store.save(); answer = answer.replacingOccurrences(of: "warm-up ", with: "").replacingOccurrences(of: "Warm-up ", with: "") }
+        }
         let won = store.wins(added)
         if ["Saved.", "Saved", "Done.", "Done"].contains(answer) {
             // One short line per exercise just logged: "✓ Bench press: 155 × 6 lb."
