@@ -54,8 +54,22 @@ jobs:
       - name: Generate the Xcode project
         working-directory: ios
         run: |
-          brew install xcodegen
-          xcodegen generate
+          # Ready-made XcodeGen from its official GitHub release. Homebrew no longer has ready-made
+          # builds for Intel Macs and tried to compile it from source, which failed (Dec 30).
+          XG=""
+          for i in 1 2 3; do
+            if curl -fsSL --retry 3 -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip; then
+              rm -rf /tmp/xcodegen && unzip -q -o /tmp/xcodegen.zip -d /tmp/xcodegen
+              XG=$(find /tmp/xcodegen -type f -name xcodegen -perm -u+x | head -1)
+              break
+            fi
+            sleep 10
+          done
+          if [ -z "$XG" ] || ! "$XG" --version; then
+            echo "Release download didn't work; falling back to Homebrew."
+            brew install xcodegen && XG=xcodegen
+          fi
+          "$XG" generate
 
       - name: Run tests on the iPhone simulator
         working-directory: ios
